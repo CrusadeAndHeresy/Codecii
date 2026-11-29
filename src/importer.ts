@@ -5,6 +5,7 @@ import type {
   Tier, Amendment, AmendmentType, Edition, Entity, GameSystem, ImageKind, LibImage, Printing, Rule, RuleParam, Source, SourceKind, VerifyStatus,
 } from './model';
 import { hashText, ids, normName, parseRuleRef } from './normalize';
+import { replacedIds } from './bundle';
 
 export const FORMAT = 'rules-library/v1';
 
@@ -12,7 +13,7 @@ export interface ImportFile {
   format: string;
   system: { name: string; publisher?: string };
   edition: { name: string; released?: string };
-  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string };
+  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string; replaces?: (string | { title: string; version?: string })[] };
   rules?: ImportRule[];
   amendments?: ImportAmendment[];
   entities?: ImportEntity[];
@@ -75,6 +76,7 @@ export interface ImportPlan {
   system: GameSystem; edition: Edition; source: Source;
   rules: Rule[]; printings: Printing[]; amendments: Amendment[]; entities: Entity[]; images: LibImage[];
   errors: Issue[]; warnings: Issue[];
+  replaces?: string[]; // older copies of this book to remove once it is in
 }
 
 const KINDS: SourceKind[] = ['rulebook', 'supplement', 'download', 'faq', 'errata', 'user'];
@@ -302,7 +304,7 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
   if (!rules.length && !amendments.length && !entities.length) err('', 'Nothing to import: no rules, amendments or entities.');
 
   images.forEach((im) => { if (!rules.some((r) => printings.some((p) => p.imageIds?.includes(im.id)))) warn(`images (${im.id})`, 'No rule points at this picture, so it won\'t show.'); });
-  return { system, edition, source, rules, printings, amendments, entities, images, errors, warnings };
+  return { system, edition, source, rules, printings, amendments, entities, images, errors, warnings, replaces: replacedIds(raw as ImportFile) };
 }
 
 // CSV: one rule per row. Columns: name,category,aliases,parameters,phase,summary,fullText,page,tags,related,faction,overrides

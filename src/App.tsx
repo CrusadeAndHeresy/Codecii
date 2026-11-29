@@ -3,6 +3,7 @@ import { db } from './db';
 import type { Edition, Entity, GameSystem, LibImage, Rule, Source, Tier } from './model';
 import { buildEditionIndex, type EditionIndex, type Hit, type HitKind, type Scope } from './search';
 import { csvToImport, FORMAT, planImport, statText, type ImportFile, type ImportPlan } from './importer';
+import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bundle';
 import { applyImport, eraseAll, loadRuleView, preferPrinting, removeSource, removeSystem, resolveById, setSectionTier, setStatus, type RuleView } from './store';
 import { buildCombo, loadEntityView, type Combo, type EntityView, type InPlay, type ProfileView, type SwapView, type TrayRef, type WargearView } from './views';
 import type { ReactNode } from 'react';
@@ -729,7 +730,7 @@ function ComboView({ refs, fromTray, index, nav, onClear }: { refs: TrayRef[]; f
   );
 }
 
-type Staged = { name: string; plan?: ImportPlan; exists: boolean; error?: string };
+type Staged = { name: string; plan?: ImportPlan; file?: ImportFile; exists: boolean; error?: string };
 
 // File picking and review for imports; the chooser button can be placed anywhere, the review list goes once.
 function useImport(onDone: (editionId: string) => void) {
@@ -738,36 +739,51 @@ function useImport(onDone: (editionId: string) => void) {
   const [reading, setReading] = useState(false);
   const [result, setResult] = useState<string>();
 
-  const readOne = async (file: File): Promise<Staged> => {
+  const failed = (name: string, error: string): Staged => ({ name, exists: false, error });
+  const check = async ({ file, name }: Picked): Promise<Staged> => {
     try {
-      const text = (await file.text()).replace(/^﻿/, '');
-      const isCsv = file.name.toLowerCase().endsWith('.csv');
-      const raw = isCsv ? csvToImport(text) : JSON.parse(text);
-      if (!isCsv && (raw as { format?: string } | null)?.format !== FORMAT) {
-        return { name: file.name, exists: false, error: `Needs "format": "${FORMAT}" at the top.` };
-      }
-      const plan = planImport(raw as ImportFile);
-      return { name: file.name, plan, exists: !!(await db.sources.get(plan.source.id)) };
+      if (file?.format !== FORMAT) return failed(name, `Needs "format": "${FORMAT}" or "${BUNDLE_FORMAT}" at the top.`);
+      const plan = planImport(file);
+      return { name, plan, file, exists: !!(await db.sources.get(plan.source.id)) };
     } catch (e) {
-      return { name: file.name, exists: false, error: `Couldn't read the file: ${(e as Error).message}` };
+      return failed(name, `Couldn't read the file: ${(e as Error).message}`);
     }
   };
 
   const read = async (files: File[]) => {
     setResult(undefined);
     setReading(true);
-    try { setStaged(await Promise.all(files.map(readOne))); } finally { setReading(false); }
+    try {
+      const picked: Picked[] = [], bad: Staged[] = [];
+      for (const f of files) {
+        try {
+          const text = (await f.text()).replace(/^\uFEFF/, '');
+          const raw = f.name.toLowerCase().endsWith('.csv') ? csvToImport(text) : JSON.parse(text);
+          picked.push(...unpack(raw, f.name));
+        } catch (e) {
+          bad.push(failed(f.name, `Couldn't read the file: ${(e as Error).message}`));
+        }
+      }
+      setStaged([...(await Promise.all(combine(picked).map(check))), ...bad]);
+    } finally { setReading(false); }
   };
 
   const importable = staged.filter((s) => s.plan && s.plan.errors.length === 0);
   const blocked = staged.length - importable.length;
+
+  const saveLibrary = () => {
+    const url = URL.createObjectURL(new Blob([libraryFile(importable.map((s) => s.file!))], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `codecii-library-${new Date().toLocaleDateString('en-CA')}.json` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
 
   const importAll = async () => {
     setBusy(true);
     let editionId: string | undefined;
     let count = 0;
     try {
-      // Imports run in the order the files were chosen. Each replaces only its own source.
+      // Core books first, then oldest to newest. Each replaces only its own source.
       for (const s of importable) {
         await applyImport(db, s.plan!);
         editionId = s.plan!.edition.id;
@@ -776,7 +792,7 @@ function useImport(onDone: (editionId: string) => void) {
     } finally {
       setBusy(false);
     }
-    setResult(`Imported ${count} file${count === 1 ? '' : 's'}.`);
+    setResult(`Imported ${count} book${count === 1 ? '' : 's'}.`);
     setStaged([]);
     if (editionId) onDone(editionId);
   };
@@ -807,6 +823,7 @@ function useImport(onDone: (editionId: string) => void) {
                   <div className="muted">{s.plan.system.name} · {s.plan.edition.name} · {s.plan.source.kind} · {s.plan.source.published}</div>
                   <div>{s.plan.rules.length} rules · {s.plan.amendments.length} FAQ changes · {s.plan.entities.length} units/wargear</div>
                   {s.exists && <div className="note">You already have this source. It will be replaced.</div>}
+                  {!!s.plan.replaces?.length && <div className="note">Takes over from an older copy, which will be removed.</div>}
                   {s.plan.errors.length > 0 && (
                     <div className="error"><b>{s.plan.errors.length} problem{s.plan.errors.length > 1 ? 's' : ''} to fix:</b>
                       <ul>{s.plan.errors.slice(0, 50).map((e, j) => <li key={j}><code>{e.path || 'file'}</code> {e.message}</li>)}</ul></div>
@@ -821,10 +838,16 @@ function useImport(onDone: (editionId: string) => void) {
           ))}
           <div className="row" style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <button className="primary" disabled={busy || importable.length === 0} onClick={importAll}>
-              {busy ? 'Importing…' : `Import ${importable.length} file${importable.length === 1 ? '' : 's'}`}
+              {busy ? 'Importing…' : `Import ${importable.length} book${importable.length === 1 ? '' : 's'}`}
             </button>
             <button disabled={busy} onClick={() => setStaged([])}>Clear</button>
           </div>
+          {importable.length > 1 && (
+            <>
+              <button className="small-btn wide save-library" disabled={busy} onClick={saveLibrary}>Save these {importable.length} books as one library file</button>
+              {blocked > 0 && <p className="muted small">Books that need fixing are left out of the saved file.</p>}
+            </>
+          )}
         </>
       )}
     </div>

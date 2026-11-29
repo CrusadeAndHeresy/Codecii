@@ -30,6 +30,10 @@ Q&As covering several rules: amendments[].alsoRules = ["Deep Strike", "Charging"
 CSV: one rule per row (name,category,aliases,parameters,phase,summary,fullText,page,tags,related,faction,overrides),
 lists separated by "|", optional first line `#source,title,kind,published,version,isCore,system,edition`.
 
+A library file holds many books in one: `{ "format": "rules-library/bundle-v1", "books": [ … ] }`, each book a
+full rules-library/v1 object. Books import core first, then oldest to newest. `source.replaces` (a list of older
+versions or titles) removes those copies. After picking several books, the app can save them as one library file.
+
 ## Supabase
 supabase/migrations/0001_library.sql: private per-user tables with row-level security and a private page-images bucket.
 Rules text is your own transcription of books you own: never make these tables public.

@@ -47,6 +47,7 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
       after: { rules: plan.rules.length, amendments: plan.amendments.length, entities: plan.entities.length },
     });
   });
+  for (const id of plan.replaces ?? []) if (await db.sources.get(id)) await removeSource(db, id);
 }
 
 export interface Reading { printing: Printing; source: Source; text: string }

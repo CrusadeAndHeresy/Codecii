@@ -300,3 +300,4 @@ details.intro[open] > summary::before { content: '▾ '; }
 .game .mission-sec { margin: 6px 0; }
 .game .ruletext { font-size: 1rem; margin: 6px 0; white-space: pre-wrap; }
 .game details.rule-dd > summary { flex-wrap: nowrap; }
+.save-library { width: 100%; min-height: 44px; margin-top: 10px; }
