@@ -172,7 +172,12 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode }: {
       <h3>Mission</h3>
       {game.mission
         ? index.rules.has(game.mission.ruleId)
-          ? <MissionDrop ruleId={game.mission.ruleId} name={game.mission.name} index={index} open={open} pictures={false} />
+          ? (
+            <>
+              <p className="rolled"><b>{game.mission.name}</b></p>
+              <MissionDrop ruleId={game.mission.ruleId} name="Mission details" index={index} open={open} mission />
+            </>
+          )
           : <div className="note">{game.mission.name} isn’t in your library.</div>
         : <p className="muted small">No mission chosen.</p>}
       {game.variant && <p>Played as <b>{game.variant}</b>.</p>}

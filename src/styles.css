@@ -296,3 +296,7 @@ details.intro[open] > summary::before { content: '▾ '; }
 .game figure.map img { width: 100%; height: auto; border-radius: 8px; }
 .game .endgame { margin-top: 24px; }
 .game .roll { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.game .rolled { margin: 10px 0 0; }
+.game .mission-sec { margin: 6px 0; }
+.game .ruletext { font-size: 1rem; margin: 6px 0; white-space: pre-wrap; }
+.game details.rule-dd > summary { flex-wrap: nowrap; }

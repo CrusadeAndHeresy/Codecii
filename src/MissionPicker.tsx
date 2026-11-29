@@ -103,7 +103,8 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
           )}
           {chosen && (
             <>
-              <MissionDrop key={chosen.id} ruleId={chosen.id} name={chosen.name} index={index} open={open} pictures={false} />
+              {random && <p className="rolled">Mission: <b>{chosen.name}</b></p>}
+              <MissionDrop key={chosen.id} ruleId={chosen.id} name="Mission details" index={index} open={open} mission />
               {chosen.variants && (
                 <>
                   <label className="field">Played as

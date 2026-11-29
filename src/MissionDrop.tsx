@@ -1,9 +1,10 @@
-// A mission that opens in place: its maps first, then its rules. Nothing navigates away.
+// A mission or map entry that opens in place. Nothing navigates away.
 import { useEffect, useState } from 'react';
 import { db } from './db';
 import type { LibImage } from './model';
 import type { EditionIndex } from './search';
 import { RuleBody } from './RuleDrops';
+import MissionBody from './MissionBody';
 
 export function usePics(ruleId: string, wanted: boolean) {
   const [pics, setPics] = useState<LibImage[]>([]);
@@ -33,20 +34,22 @@ export function Pics({ pics }: { pics: LibImage[] }) {
   );
 }
 
-// `pictures={false}` for a mission: its maps are shown in the Map section instead.
-export default function MissionDrop({ ruleId, name, index, open, pictures = true }: { ruleId: string; name: string; index: EditionIndex; open: (nav: string) => void; pictures?: boolean }) {
+// `mission`: show it in sections, without pictures (its maps are in the Maps section).
+export default function MissionDrop({ ruleId, name, index, open, mission = false }: { ruleId: string; name: string; index: EditionIndex; open: (nav: string) => void; mission?: boolean }) {
   const [opened, setOpened] = useState(false);
-  const pics = usePics(ruleId, opened && pictures);
+  const pics = usePics(ruleId, opened && !mission);
   return (
     <details className="dd" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) setOpened(true); }}>
       <summary><span>{name}</span></summary>
       <div className="ddbody">
-        {opened && (
-          <>
-            {pictures && <Pics pics={pics} />}
-            <RuleBody ruleId={ruleId} index={index} open={open} />
-          </>
-        )}
+        {opened && (mission
+          ? <MissionBody ruleId={ruleId} index={index} open={open} />
+          : (
+            <>
+              <Pics pics={pics} />
+              <RuleBody ruleId={ruleId} index={index} open={open} />
+            </>
+          ))}
       </div>
     </details>
   );

@@ -12,7 +12,21 @@ const srcLabel = (s: Source, page?: string) => `${s.title}${s.version ? ` v${s.v
 const MAX_DEPTH = 5;
 
 // The rules we are already inside, so A → B → A can never loop.
-const Trail = createContext<string[]>([]);
+export const Trail = createContext<string[]>([]);
+// Inside a mission: the book that mission is printed in.
+export const Book = createContext<string | undefined>(undefined);
+
+// Drops other books' own variants from a mission's links: their pack rules ("Leviathan Missions"), and their
+// "Reserves Mission Special Rule" where the plain "Reserves" is also linked.
+export async function forBook(v: RuleView, book: string) {
+  const here = new Set((await db.printings.where('sourceId').equals(book).toArray()).map((p) => p.ruleId));
+  const suffix = / Mission Special Rule$/i;
+  const plain = new Set([...v.related, ...v.mentions].map((r) => r.name.toLowerCase()));
+  const keep = (r: Rule) => here.has(r.id)
+    || (r.category !== 'Mission Pack Rules' && !(suffix.test(r.name) && plain.has(r.name.replace(suffix, '').toLowerCase())));
+  v.related = v.related.filter(keep);
+  v.mentions = v.mentions.filter(keep);
+}
 
 interface Ctx { index: EditionIndex; open: (nav: string) => void }
 
@@ -45,13 +59,18 @@ export function RuleDrop({ item, index, open }: { item: RuleItem } & Ctx) {
 // The rule's text, where it is printed, and the rules it refers to as links that open right here.
 export function RuleBody({ ruleId, index, open }: { ruleId: string } & Ctx) {
   const trail = useContext(Trail);
+  const book = useContext(Book);
   const [v, setV] = useState<RuleView | null>();
   useEffect(() => {
     let live = true;
     setV(undefined);
-    loadRuleView(db, ruleId, index.mentions).then((x) => { if (live) setV(x ?? null); });
+    (async () => {
+      const x = await loadRuleView(db, ruleId, index.mentions, book);
+      if (x && book) await forBook(x, book);
+      if (live) setV(x ?? null);
+    })();
     return () => { live = false; };
-  }, [ruleId, index]);
+  }, [ruleId, index, book]);
   if (v === undefined) return <p className="muted small">Loading…</p>;
   if (v === null) return <p className="muted small">Not in your library yet.</p>;
 
@@ -86,7 +105,7 @@ export function RuleText({ summary, fullText, text }: { summary?: string; fullTe
 }
 
 // Chips that open the rule right underneath them, inside the rule you are reading.
-function SubRuleChips({ label, rules, index, open }: { label: string; rules: Rule[] } & Ctx) {
+export function SubRuleChips({ label, rules, index, open }: { label: string; rules: Rule[] } & Ctx) {
   const [shown, setShown] = useState<string[]>([]);
   if (!rules.length) return null;
   const toggle = (id: string) => setShown((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));

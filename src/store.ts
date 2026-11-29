@@ -70,7 +70,7 @@ export function sortSourcesNewestFirst(a: Source, b: Source) {
   return (parseFloat(b.version ?? '0') || 0) - (parseFloat(a.version ?? '0') || 0);
 }
 
-export function resolveRule(rule: Rule, printings: Printing[], amendments: Amendment[], sources: Map<string, Source>): ResolvedRule {
+export function resolveRule(rule: Rule, printings: Printing[], amendments: Amendment[], sources: Map<string, Source>, book?: string): ResolvedRule {
   const readings = printings
     .map((p) => ({ printing: p, source: sources.get(p.sourceId)! }))
     .filter((r) => r.source)
@@ -79,7 +79,13 @@ export function resolveRule(rule: Rule, printings: Printing[], amendments: Amend
 
   // Newest wins, but a printing nobody has checked (e.g. a raw AI extraction) never outranks one that has been:
   // it shows up as a differing reading instead, so a fresh dump can't quietly replace verified text.
+  // A mission special rule read from inside a mission is that book's own wording, otherwise the core rulebook's:
+  // the same name reprinted in another supplement belongs to that supplement's games.
+  const inBook = book && rule.category === 'Mission Special Rule'
+    ? readings.find((r) => r.source.id === book && r.printing.fullText) ?? readings.find((r) => r.source.isCore && r.printing.fullText)
+    : undefined;
   const base = readings.find((r) => r.printing.id === rule.preferredPrintingId)
+    ?? inBook
     ?? readings.find((r) => r.printing.fullText && r.printing.status !== 'unverified')
     ?? readings.find((r) => r.printing.fullText) ?? readings[0];
   const out: ResolvedRule = {
@@ -126,7 +132,7 @@ export interface RuleView extends ResolvedRule {
   entities: { entity: Entity; value?: string; via?: string }[]; // via = carried on a weapon/wargear
 }
 
-export async function loadRuleView(db: LibraryDB, ruleId: string, mentionIndex: MentionIndex): Promise<RuleView | undefined> {
+export async function loadRuleView(db: LibraryDB, ruleId: string, mentionIndex: MentionIndex, book?: string): Promise<RuleView | undefined> {
   const rule = await db.rules.get(ruleId);
   if (!rule) return;
   const [printings, amendments, entities, sources] = await Promise.all([
@@ -135,7 +141,7 @@ export async function loadRuleView(db: LibraryDB, ruleId: string, mentionIndex: 
     db.entities.where('ruleIds').equals(ruleId).toArray(),
     db.sources.toArray(),
   ]);
-  const resolved = resolveRule(rule, printings, amendments, new Map(sources.map((s) => [s.id, s])));
+  const resolved = resolveRule(rule, printings, amendments, new Map(sources.map((s) => [s.id, s])), book);
   const get = async (ids: string[]) => (await db.rules.bulkGet(uniq(ids))).filter((r): r is Rule => !!r && r.id !== ruleId);
   return {
     ...resolved,
