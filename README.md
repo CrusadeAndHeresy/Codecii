@@ -35,5 +35,8 @@ full rules-library/v1 object. Books import core first, then oldest to newest. `s
 versions or titles) removes those copies. After picking several books, the app can save them as one library file.
 
 ## Supabase
+Sign-in is invite only, with an emailed code. The invite list is in the project's `codecii_access` table; the owner manages
+it in the app under About. The app asks `codecii_my_role()` whether an account is on the list.
+
 supabase/migrations/0001_library.sql: private per-user tables with row-level security and a private page-images bucket.
 Rules text is your own transcription of books you own: never make these tables public.
