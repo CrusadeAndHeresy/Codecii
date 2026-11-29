@@ -291,6 +291,9 @@ details.intro[open] > summary::before { content: '▾ '; }
 .game label.field select { width: 100%; min-height: 44px; padding: 8px 10px; font-size: 1rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .game .wide, .game .primary { width: 100%; min-height: 44px; }
 .game .row-btns > button { flex: 1; }
+.game .file-btn.wide { justify-content: center; margin-top: 8px; }
+.game .small-btn.wide { margin-top: 8px; }
+.game label.field textarea { font-weight: 400; color: var(--text); }
 .game .dd { margin: 8px 0; }
 .game figure.map { margin: 8px 0; }
 .game figure.map img { width: 100%; height: auto; border-radius: 8px; }

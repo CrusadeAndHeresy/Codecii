@@ -18,7 +18,7 @@ const PREFIX = 'CDC1.';
 const MAX_CODE = 40_000;
 const MAX_JSON = 300_000;
 export const GAME_LIFE_MS = 24 * 60 * 60 * 1000;
-export const expired = (g: GamePack, now = Date.now()) => now - g.createdAt > GAME_LIFE_MS;
+export const expired = (g: { createdAt: number }, now = Date.now()) => now - g.createdAt > GAME_LIFE_MS;
 
 // Reading notes and file names stay on the phone that made the list.
 export function trimArmy(a: Army): Army {
