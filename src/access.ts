@@ -1,22 +1,26 @@
 // Who may use the app, kept free of any Supabase import so it can be tested on its own.
+// The list of people lives in the database (codecii_access), not in this public code.
 
-// The single account allowed to sign in. Sign-ups on the Supabase project are closed (an invite is required),
-// so this is a second check in the app, not the only one.
-export const ALLOWED_EMAIL = 'zz-owner@crusadeandheresy.com';
-
-export type Access = 'allowed' | 'offline-allowed' | 'sign-in' | 'wrong-account';
+export type Role = 'owner' | 'tester';
+export type Access = 'allowed' | 'offline-allowed' | 'sign-in' | 'not-invited';
 
 export interface AccessInput {
-  email?: string | null;   // email of the stored session, if there is one
+  signedIn: boolean;       // there is a stored session
+  role?: Role | null;      // the list's answer for that session; null = not on the list, undefined = couldn't ask
   online: boolean;         // navigator.onLine
   seenBefore: boolean;     // this device has completed a sign-in before
-  networkError: boolean;   // the session check failed because the network was unreachable
+  networkError: boolean;   // a check failed because the server couldn't be reached
 }
 
-// A valid session for the allowed account gets in. With no usable session, a device that has signed in before is
-// let in while it is offline (a stored session can't be refreshed without a connection), so the app still opens at the table.
+// Invited accounts get in. When the server can't be asked, a device that has been let in before still opens,
+// so the app works at the table. A clear "not on the list" always wins.
 export function decideAccess(i: AccessInput): Access {
-  if (i.email) return i.email.trim().toLowerCase() === ALLOWED_EMAIL ? 'allowed' : 'wrong-account';
+  if (i.signedIn && i.role) return 'allowed';
+  if (i.signedIn && i.role === null) return 'not-invited';
   if (i.seenBefore && (!i.online || i.networkError)) return 'offline-allowed';
   return 'sign-in';
 }
+
+// A code as pasted from an email: digits only, whatever spaces came with it.
+export const cleanCode = (s: string) => s.replace(/\D/g, '').slice(0, 10);
+export const cleanEmail = (s: string) => s.trim().toLowerCase();

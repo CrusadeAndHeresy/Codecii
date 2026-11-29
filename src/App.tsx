@@ -7,7 +7,8 @@ import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bund
 import { applyImport, eraseAll, loadRuleView, preferPrinting, removeSource, removeSystem, resolveById, setSectionTier, setStatus, type RuleView } from './store';
 import { buildCombo, loadEntityView, type Combo, type EntityView, type InPlay, type ProfileView, type SwapView, type TrayRef, type WargearView } from './views';
 import type { ReactNode } from 'react';
-import { signOut } from './auth';
+import { myRole, signOut } from './auth';
+import Invites from './Invites';
 import { getTheme, setTheme, type Theme } from './theme';
 import ArmyPane from './ArmyPane';
 import GamePane from './GamePane';
@@ -912,6 +913,7 @@ function AboutPane({ onErased }: { onErased: () => void }) {
       <ThemePicker />
       <InstallHint />
       <p className="muted small">Stored on this device and works offline. Your transcribed rules text is for your own use; it isn't shared.</p>
+      {myRole() === 'owner' && <Invites />}
       <section>
         <h3>Account</h3>
         <button className="small-btn" onClick={() => { void signOut(); }}>Sign out</button>
