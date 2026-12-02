@@ -114,7 +114,8 @@ export default function App() {
 
   return (
     <div className="shell">
-    <div className="scroll"><div className="app">
+    <div className={`scroll${wide && onRules ? ' fixed' : ''}`}><div className="app">
+      <div className="chrome">
       <header className="top">
         <div className="brandrow">
           <h1 className="wordmark">Codecii</h1>
@@ -152,6 +153,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      </div>
 
       {wide && onRules ? (
         <div className="split">
