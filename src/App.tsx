@@ -14,6 +14,7 @@ import ArmyPane from './ArmyPane';
 import GamePane from './GamePane';
 import { RuleDrop as InlineRule, RuleText } from './RuleDrops';
 import { scrollToTop, rememberScroll, restoreScroll } from './scroll';
+import { hideSplash } from './splash';
 
 type Tab = 'army' | 'game' | 'search' | 'library' | 'about';
 // Navigation: "r:<ruleId>", "e:<entityId>", "c:tray" (rules together from the tray), "c:<TrayRef>" (one item's rules together)
@@ -101,6 +102,7 @@ export default function App() {
   const counts = picked ? { rules: picked.rules, entities: picked.entities } : index ? { rules: index.count, entities: index.entityCount } : undefined;
 
   const loading = !loaded || (!!editionId && !index && editions.some((x) => x.id === editionId));
+  useEffect(() => { if (!loading) hideSplash(); }, [loading]);
   const main = loading ? (
     <div className="loading" role="status"><div className="spin" /><div>Getting your rules ready…</div></div>
   ) : (

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { cleanCode } from './access';
+import { hideSplash } from './splash';
 import { checkAccess, onSignedOut, sendCode, verifyCode, type Access } from './auth';
 
 const WAIT = 60; // seconds before another code can be asked for
@@ -30,6 +31,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     const t = setTimeout(() => setLeft(left - 1), 1000);
     return () => clearTimeout(t);
   }, [left]);
+
+  useEffect(() => { if (access !== 'loading' && access !== 'allowed' && access !== 'offline-allowed') hideSplash(); }, [access]); // the sign-in screen is ready; the app itself says so when its rules have loaded
 
   if (access === 'loading') return <div className="auth" aria-busy="true" />;
   if (access === 'allowed' || access === 'offline-allowed') return <>{children}</>;

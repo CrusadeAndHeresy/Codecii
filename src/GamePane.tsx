@@ -1,6 +1,6 @@
 // The Game tab: two players share lists and a mission by QR code, or the host runs the whole game on one device.
 // A short code lets the QR stay small: the pack waits briefly on the server and is removed when the game ends.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { db } from './db';
 import type { Entity, Source } from './model';
@@ -197,10 +197,12 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
     <div className="pad game">
       {top(<>
         <h2>Game</h2>
-        <div className="bgrid">
-          <button className="small-btn" onClick={() => go('host')}>Host</button>
-          <button className="small-btn" onClick={() => go('join')}>Join</button>
-        </div>
+        {!game && (   // once a game is running there is nothing to host or join; End game brings the buttons back
+          <div className="bgrid">
+            <button className="small-btn" onClick={() => go('host')}>Host</button>
+            <button className="small-btn" onClick={() => go('join')}>Join</button>
+          </div>
+        )}
       </>)}
       {game
         ? <GameView key={game.createdAt} right={right} notice={notice} wide={!!wide} showCode={fresh} game={game} ents={ents} sources={sources} index={index} open={open}
@@ -225,6 +227,31 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
     if (!game.guest) return;
     void encodePack({ ...game, guest: game.guest }).then(setCode); // no short code (offline when made): the long one still works
   }, [game]);
+  // Side by side, the first army group (e.g. Command) and the Maps heading sit on the same row.
+  const alignKey = `${side}|${show}|${notice}|${game.waiting}|${game.mission?.ruleId}`;
+  useLayoutEffect(() => {
+    if (!wide) return;
+    const find = () => ({
+      l: document.querySelector<HTMLElement>('.split .pane:first-child .rolehead'),
+      r: document.querySelector<HTMLElement>('.aside [data-align="maps"]'),
+      aside: document.querySelector<HTMLElement>('.aside'),
+    });
+    const reset = () => { const { l, r } = find(); if (l) l.style.marginTop = ''; if (r) r.style.marginTop = ''; };
+    const align = () => {
+      const { l, r } = find();
+      if (!l || !r) return;
+      reset();
+      const d = Math.round(l.getBoundingClientRect().top - r.getBoundingClientRect().top);
+      if (d > 0 && d < 160) r.style.marginTop = `calc(1.2rem + ${d}px)`;
+      else if (d < 0 && d > -160) l.style.marginTop = `calc(1.2rem + ${-d}px)`;
+    };
+    align();
+    const ro = new ResizeObserver(align);
+    const { l, aside } = find();
+    if (l?.parentElement) ro.observe(l.parentElement);
+    if (aside) ro.observe(aside);
+    return () => { ro.disconnect(); reset(); };
+  }, [wide, alignKey]);
   const look = useMemo(() => makeLookup([...ents.values()], [...index.rules.values()]), [ents, index]);
   const army = game[side];
   const warnings = checkBooks(game.books, sources);
@@ -238,7 +265,7 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
         : <p className="muted small">No mission chosen.</p>}
       {game.mission && (
         <>
-          <h3>Maps</h3>
+          <h3 data-align="maps">Maps</h3>
           <MapSection missionId={game.mission.ruleId} index={index} open={open}
             deployment={game.map && index.rules.has(game.map.ruleId) ? { id: game.map.ruleId, name: game.map.name } : undefined} />
           {game.map && !index.rules.has(game.map.ruleId) && <div className="note">{game.map.name} isn’t in your library.</div>}

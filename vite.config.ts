@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => ({
             ],
           },
           workbox: {
-            globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+            globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
             // The list readers (PDF and screenshot) are big; they are kept after first use, not downloaded with the app.
             globIgnores: ['vendor/**'],
             runtimeCaching: [{
