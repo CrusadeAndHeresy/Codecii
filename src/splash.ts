@@ -1,5 +1,5 @@
 // The splash lives in index.html and covers the app. Whoever knows the app is ready (sign-in screen shown, or rules loaded) calls hideSplash.
-const MIN_MS = 700; // shown at least this long since the page began loading, so a fast start doesn't flash it
+const MIN_MS = 1800; // shown at least this long since the page began loading, so the animation gets to play (it loops every 3s)
 let started = false;
 
 export function hideSplash() {

@@ -15,15 +15,13 @@
       /* Splash: covers the app until it is ready, so no half-built menu or loading text shows. */
       #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#111317;transition:opacity .35s ease}
       #splash.out{opacity:0;pointer-events:none}
-      #splash img{width:min(56vmin,260px);height:auto;animation:splash-pulse 2.2s ease-in-out infinite}
-      @keyframes splash-pulse{0%,100%{transform:scale(.97);opacity:.88}50%{transform:scale(1);opacity:1}}
+      #splash img{height:min(68vh,620px);width:auto;max-width:92vw;object-fit:contain}
       @media (prefers-color-scheme:light){:root:not([data-theme=dark]) #splash{background:#f6f4ef}}
       :root[data-theme=light] #splash{background:#f6f4ef}
-      @media (prefers-reduced-motion:reduce){#splash img{animation:none}}
     </style>
   </head>
   <body>
-    <div id="splash" role="status" aria-label="Loading Codecii"><img src="/splash-logo.png" alt="" width="230" height="230" /></div>
+    <div id="splash" role="status" aria-label="Loading Codecii"><img src="/splash.webp" alt="" width="288" height="512" /></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
