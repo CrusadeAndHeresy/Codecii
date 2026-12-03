@@ -130,15 +130,17 @@ function ArmyPage({ army, ents, index, open, edit, setEdit, onBack, onSave, onDe
         <button className="small-btn" onClick={() => setFold((f) => ({ n: f.n + 1, folded: false }))}>Show all</button>
       </div>
       {edit && <div className="bgrid"><button className="small-btn danger" onClick={onDelete}>Delete army</button></div>}
-      {groups.map((g) => (
-        <section key={g.role}>
-          <h3 className="rolehead">{g.role}<span>{g.units.length} · {g.pts} pts</span></h3>
-          {g.units.map((u) => (
-            <UnitCard key={u.id} unit={u} entity={u.entityId ? ents.get(u.entityId) : undefined} look={look} index={index} open={open} edit={edit} fold={fold}
-              onChange={(next) => setUnit(next, u.id)} />
-          ))}
-        </section>
-      ))}
+      <div className="units">
+        {groups.map((g) => (
+          <section key={g.role}>
+            <h3 className="rolehead">{g.role}<span>{g.units.length} · {g.pts} pts</span></h3>
+            {g.units.map((u) => (
+              <UnitCard key={u.id} unit={u} entity={u.entityId ? ents.get(u.entityId) : undefined} look={look} index={index} open={open} edit={edit} fold={fold}
+                onChange={(next) => setUnit(next, u.id)} />
+            ))}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

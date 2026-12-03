@@ -38,6 +38,8 @@ export default function App() {
   const splitRef = useRef<HTMLDivElement>(null);
   const [asideEl, setAsideEl] = useState<HTMLElement | null>(null);
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
+  // Search and Game read best side by side. Army stays a quick-reference page of dropdowns, so it keeps the whole width.
+  const split = wide && (tab === 'search' || tab === 'game');
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const bump = () => setVersion((v) => v + 1);
@@ -70,14 +72,14 @@ export default function App() {
     buildEditionIndex(db, editionId).then(setIndex);
   }, [editionId, version]);
 
-  const open = useCallback((nav: Nav) => { if (!wide) { rememberScroll(); scrollToTop(); } setStack((s) => [...s, nav]); }, [wide]);
-  const openFresh = (nav: Nav) => { if (!wide) { rememberScroll(); scrollToTop(); } setStack([nav]); };
+  const open = useCallback((nav: Nav) => { if (!split) { rememberScroll(); scrollToTop(); } setStack((s) => [...s, nav]); }, [split]);
+  const openFresh = (nav: Nav) => { if (!split) { rememberScroll(); scrollToTop(); } setStack([nav]); };
   const back = () => { setStack((s) => s.slice(0, -1)); restoreScroll(); };
   const current = stack[stack.length - 1];
   const edition = editions.find((e) => e.id === editionId);
   const inTray = (ref: TrayRef) => tray.includes(ref);
   const toggleTray = (ref: TrayRef) => setTray((t) => (t.includes(ref) ? t.filter((x) => x !== ref) : [...t, ref]));
-  const nav = { open, back: wide && stack.length < 2 && tab !== 'game' ? undefined : back, inTray, toggleTray };
+  const nav = { open, back: split && stack.length < 2 && tab !== 'game' ? undefined : back, inTray, toggleTray };
 
   let detail: JSX.Element | null = null;
   if (current && index) {
@@ -112,7 +114,7 @@ export default function App() {
     </>
   );
   const onRules = tab === 'search' || tab === 'army' || tab === 'game';
-  const showDetail = !wide && current && onRules;
+  const showDetail = !split && current && onRules;
 
   // Side by side, the card on the right starts level with the first entry on the left (the first unit group, result or army),
   // not level with the left column's title and buttons above it.
@@ -129,11 +131,11 @@ export default function App() {
     const ro = new ResizeObserver(measure); ro.observe(left);
     const mo = new MutationObserver(measure); mo.observe(left, { childList: true, subtree: true });
     return () => { ro.disconnect(); mo.disconnect(); };
-  }, [wide, onRules, tab, loading]);
+  }, [split, tab, loading]);
 
   return (
     <div className="shell">
-    <div className={`scroll${wide && onRules ? ' fixed' : ''}`}><div className="app">
+    <div className={`scroll${split ? ' fixed' : ''}`}><div className="app">
       <div className="chrome">
       <header className="top">
         <div className="brandrow">
@@ -174,7 +176,7 @@ export default function App() {
       </nav>
       </div>
 
-      {wide && onRules ? (
+      {split ? (
         <div className={`split${tab === 'game' ? ' noalign' : ''}`} ref={splitRef}>
           <div className="pane">{main}</div>
           <div className="pane card-pane">

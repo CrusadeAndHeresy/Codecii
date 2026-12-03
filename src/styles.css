@@ -175,7 +175,7 @@ button.link { background: none; border: 0; color: var(--gold); padding: 10px 0; 
 /* Stat line: one row, no boxes */
 .statline { display: flex; gap: 2px; margin: 6px 0 10px; }
 .statline > div { flex: 1 1 0; min-width: 0; text-align: center; }
-.statline span { display: block; font-size: 11px; color: var(--muted); }
+.statline span { display: block; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .statline b { display: block; font-size: 14px; font-weight: 600; }
 
 /* Swaps */
@@ -327,4 +327,9 @@ details.intro[open] > summary::before { content: '▾ '; }
   .scroll.fixed .card-pane { position: static; max-height: none; margin-top: var(--offset, 0px); }
   .scroll.fixed .noalign .card-pane { margin-top: 0; }
   .aside:empty::before { content: 'Mission details appear here.'; color: var(--muted); display: block; padding: 8px 0; }
+  /* Army on a tablet: two columns of the same quick-reference cards, dropdowns and all. */
+  .scroll:not(.fixed) .app { max-width: 1040px; }
+  .units { column-count: 2; column-gap: var(--gutter); }
+  .units .rolehead { break-after: avoid; margin-top: 0; padding-top: 16px; }
+  .units .ucard { break-inside: avoid; }
 }
