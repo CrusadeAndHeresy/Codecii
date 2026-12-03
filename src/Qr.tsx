@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import jsQR from 'jsqr';
+import { isCode } from './shares';
 
 export const QR_MAX = 2900;
 
@@ -19,7 +20,8 @@ export function QrCode({ code }: { code: string }) {
       {svg
         ? <div style={{ background: '#fff', borderRadius: 10, maxWidth: 420, margin: '12px auto' }} role="img" aria-label="QR code" dangerouslySetInnerHTML={{ __html: svg }} />
         : <div className="note">This is too big for one QR code. Copy the code and send it as a message instead.</div>}
-      <p className="muted small">{code.length} characters{svg && code.length > 1200 ? ' · dense code: turn the screen brightness up' : ''}</p>
+      {code.length < 20 && <p style={{ textAlign: 'center', fontSize: '1.6rem', letterSpacing: '0.12em', fontWeight: 700, margin: '4px 0' }}>{code}</p>}
+      <p className="muted small">{code.length < 20 ? 'Or type this code in under Join › Paste a code instead.' : `${code.length} characters`}{svg && code.length > 1200 ? ' · dense code: turn the screen brightness up' : ''}</p>
       <button className="small-btn" onClick={() => { void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Copied' : 'Copy code'}</button>
     </>
   );
@@ -48,7 +50,7 @@ export function Scanner({ label, onCode }: { label: string; onCode: (code: strin
         g.drawImage(v, 0, 0, canvas.width, canvas.height);
         const img = g.getImageData(0, 0, canvas.width, canvas.height);
         const hit = jsQR(img.data, img.width, img.height);
-        if (hit?.data.startsWith('CDC1.')) { setOn(false); found.current(hit.data); return; }
+        if (hit && isCode(hit.data)) { setOn(false); found.current(hit.data); return; }
       }
       timer = window.setTimeout(tick, 150);
     };
@@ -73,7 +75,7 @@ export function Scanner({ label, onCode }: { label: string; onCode: (code: strin
       <details className="dd">
         <summary>Paste a code instead</summary>
         <div className="ddbody">
-          <textarea rows={3} style={{ width: '100%' }} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="CDC1.…" />
+          <textarea rows={3} style={{ width: '100%' }} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="CDC2.… or CDC1.…" />
           <button className="small-btn" disabled={!typed.trim()} onClick={() => { onCode(typed); setTyped(''); }}>Use code</button>
         </div>
       </details>
