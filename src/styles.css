@@ -322,9 +322,9 @@ details.intro[open] > summary::before { content: '▾ '; }
   .chrome .menu-btn { order: 3; position: static; transform: none; }
   .scroll.fixed { overflow: hidden; }
   .scroll.fixed .app { height: 100%; display: flex; flex-direction: column; padding-bottom: var(--gutter); }
-  .scroll.fixed .split { flex: 1; min-height: 0; align-items: stretch; grid-template-columns: minmax(360px, 5fr) 7fr; }
+  .scroll.fixed .split { flex: 1; min-height: 0; align-items: stretch; grid-template-columns: 1fr 1fr; }
   .scroll.fixed .pane { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-bottom: 96px; }
-  .scroll.fixed .card-pane { position: static; max-height: none; }
-  /* Game with nothing open yet: one roomy centred column. Opening a rule brings the card pane in beside it. */
-  .scroll.fixed .split.solo { grid-template-columns: minmax(0, 760px); justify-content: center; }
+  .scroll.fixed .card-pane { position: static; max-height: none; margin-top: var(--offset, 0px); }
+  .scroll.fixed .noalign .card-pane { margin-top: 0; }
+  .aside:empty::before { content: 'Mission details appear here.'; color: var(--muted); display: block; padding: 8px 0; }
 }

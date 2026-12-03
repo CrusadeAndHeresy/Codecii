@@ -1,6 +1,7 @@
 // The Game tab: two players share lists and a mission by QR code, or the host runs the whole game on one device.
 // A short code lets the QR stay small: the pack waits briefly on the server and is removed when the game ends.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { db } from './db';
 import type { Entity, Source } from './model';
 import type { EditionIndex } from './search';
@@ -24,7 +25,11 @@ type Game = Omit<GamePack, 'guest'> & { guest?: Army; solo?: boolean; shareCode?
 const KEY = 'game';
 const points = (a: Army) => a.units.reduce((t, u) => t + unitPoints(u), 0);
 
-export default function GamePane({ index, editionId, open }: { index?: EditionIndex; editionId?: string; open: (nav: string) => void }) {
+export default function GamePane({ index, editionId, open, wide, aside }: {
+  index?: EditionIndex; editionId?: string; open: (nav: string) => void; wide?: boolean; aside?: HTMLElement | null;
+}) {
+  // On a tablet the screen builds left to right: steps and armies on the left, the mission on the right.
+  const right = (node: ReactNode) => (wide ? (aside ? createPortal(node, aside) : null) : node);
   const [view, setView] = useKept<View>('game.view', 'home');
   const [armies, setArmies] = useState<Army[]>([]);
   const [ents, setEnts] = useState<Map<string, Entity>>(new Map());
@@ -131,7 +136,7 @@ export default function GamePane({ index, editionId, open }: { index?: EditionIn
   if (view === 'host') return (
     <div className="pad game">{back}<h2>Host a game</h2>
       <h3>1. Mission</h3>
-      <MissionPicker tree={tree} value={mission} onChange={setMission} map={map} onMap={setMap} variant={variant} onVariant={setVariant} index={index} open={open} />
+      <MissionPicker aside={wide ? aside : undefined} tree={tree} value={mission} onChange={setMission} map={map} onMap={setMap} variant={variant} onVariant={setVariant} index={index} open={open} />
       <h3>2. Your army</h3>
       {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
       <h3>3. Your opponent</h3>
@@ -164,15 +169,15 @@ export default function GamePane({ index, editionId, open }: { index?: EditionIn
         <button className="small-btn" onClick={() => go('join')}>Join</button>
       </div>
       {game
-        ? <GameView key={game.createdAt} showCode={fresh} game={game} ents={ents} sources={sources} index={index} open={open}
+        ? <GameView key={game.createdAt} right={right} wide={!!wide} showCode={fresh} game={game} ents={ents} sources={sources} index={index} open={open}
             onEnd={async () => { if (confirm('End this game? It is cleared from this phone and its game code stops working.')) { await dropShare(game.shareCode); await db.meta.delete(KEY); setGame(undefined); } }} />
         : <p className="muted">One player shares their list, the other hosts. The host then shows a game code for the first player to scan. If your opponent doesn’t have Codecii, host and run it all on this device.</p>}
     </div>
   );
 }
 
-function GameView({ game, ents, sources, index, open, onEnd, showCode }: {
-  showCode: boolean; game: Game; ents: Map<string, Entity>; sources: Source[]; index: EditionIndex; open: (n: string) => void; onEnd: () => void;
+function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wide }: {
+  right: (n: ReactNode) => ReactNode; wide: boolean; showCode: boolean; game: Game; ents: Map<string, Entity>; sources: Source[]; index: EditionIndex; open: (n: string) => void; onEnd: () => void;
 }) {
   const [side, setSide] = useState<'host' | 'guest'>('host');
   const [show, setShow] = useState(showCode);
@@ -185,19 +190,8 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode }: {
   const look = useMemo(() => makeLookup([...ents.values()], [...index.rules.values()]), [ents, index]);
   const army = game[side];
   const warnings = checkBooks(game.books, sources);
-  return (
+  const missionBlock = (
     <>
-      {warnings.map((w) => <div className="note" key={w}>{w}</div>)}
-      {game.solo
-        ? <div className="note">Running on this device only. Pass it across when your opponent needs it.</div>
-        : show && code
-          ? <section className="gamecode">
-              <h3>Game code</h3>
-              <p>Opponent: open <b>Game</b>, tap <b>Join</b> and scan this. You will both have the same mission and lists.</p>
-              <QrCode code={code} />
-              <button className="primary" onClick={() => setShow(false)}>Opponent has it</button>
-            </section>
-          : <button className="primary" onClick={() => setShow(true)}>Show game code to opponent</button>}
       <h3>Mission</h3>
       {game.mission
         ? index.rules.has(game.mission.ruleId)
@@ -218,6 +212,23 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode }: {
           {game.map && !index.rules.has(game.map.ruleId) && <div className="note">{game.map.name} isn’t in your library.</div>}
         </>
       )}
+    </>
+  );
+  return (
+    <>
+      {wide && right(missionBlock)}
+      {warnings.map((w) => <div className="note" key={w}>{w}</div>)}
+      {game.solo
+        ? <div className="note">Running on this device only. Pass it across when your opponent needs it.</div>
+        : show && code
+          ? <section className="gamecode">
+              <h3>Game code</h3>
+              <p>Opponent: open <b>Game</b>, tap <b>Join</b> and scan this. You will both have the same mission and lists.</p>
+              <QrCode code={code} />
+              <button className="primary" onClick={() => setShow(false)}>Opponent has it</button>
+            </section>
+          : <button className="primary" onClick={() => setShow(true)}>Show game code to opponent</button>}
+      {!wide && missionBlock}
       <h3>Armies</h3>
       <div className="bgrid">
         {(['host', 'guest'] as const).map((s) => (

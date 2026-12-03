@@ -1,13 +1,14 @@
 // Pick a game type first, then either choose one mission or tick a pool and roll from it.
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { EditionIndex } from './search';
 import MissionDrop from './MissionDrop';
 import { useKept } from './useKept';
 import MapStep from './MapStep';
 import { allMissions, pickOne, type MissionNode, type MissionRef } from './missions';
 
-export default function MissionPicker({ tree, value, onChange, map, onMap, variant, onVariant, index, open }: {
-  tree: MissionNode[]; value: string; onChange: (ruleId: string) => void; map: string; onMap: (name: string) => void; variant: string; onVariant: (v: string) => void; index: EditionIndex; open: (nav: string) => void;
+export default function MissionPicker({ tree, value, onChange, map, onMap, variant, onVariant, index, open, aside }: {
+  aside?: HTMLElement | null; tree: MissionNode[]; value: string; onChange: (ruleId: string) => void; map: string; onMap: (name: string) => void; variant: string; onVariant: (v: string) => void; index: EditionIndex; open: (nav: string) => void;
 }) {
   const [typeName, setTypeName] = useKept('pick.type', '');
   const [random, setRandom] = useKept('pick.random', false);
@@ -104,7 +105,10 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
           {chosen && (
             <>
               {random && <p className="rolled">Mission: <b>{chosen.name}</b></p>}
-              <MissionDrop key={chosen.id} ruleId={chosen.id} name="Mission details" index={index} open={open} mission />
+              {(() => {
+                const details = <MissionDrop key={chosen.id} ruleId={chosen.id} name="Mission details" index={index} open={open} mission />;
+                return aside ? createPortal(details, aside) : details; // on a tablet the details sit in the right column
+              })()}
               {chosen.variants && (
                 <>
                   <label className="field">Played as
