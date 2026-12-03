@@ -15,7 +15,8 @@ import MissionPicker from './MissionPicker';
 import MissionBody from './MissionBody';
 import MapSection from './MapSection';
 import { useKept } from './useKept';
-import OpponentList, { armySummary } from './OpponentList';
+import OpponentList, { armySummary, buildOpponent } from './OpponentList';
+import { readArmyFiles } from './armyRead';
 import { findMap, missionTree } from './missions';
 
 type View = 'home' | 'host' | 'join';
@@ -40,6 +41,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   const [game, setGame] = useState<Game>();
   const [mine, setMine] = useKept('game.mine', '');
   const [mode, setMode] = useKept<Mode>('game.mode', '');
+  const oppFile = useRef<HTMLInputElement>(null);
   const [opponent, setOpponent] = useKept<Army | undefined>('game.opponent', undefined);
   const [mission, setMission] = useKept('game.mission', '');
   const [map, setMap] = useKept('game.map', '');
@@ -167,11 +169,13 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
         {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
         <div className="fieldlabel">Opponent’s army</div>
         <div className="bgrid">
-          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>From their phone</button>
-          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>Entered here</button>
+          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>Scan Codecii Code</button>
+          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); oppFile.current?.click(); }}>Upload Here</button>
         </div>
-        {inviting && <p className="muted small">They tap <b>Join</b> on their phone, pick their army and scan the code you get below. Their army then appears here.</p>}
-        {solo && <p className="muted small">One phone for both of you: choose or read their list here.</p>}
+        <input ref={oppFile} type="file" multiple hidden accept="application/pdf,image/*,.txt,text/plain"
+          onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void guard(async () => setOpponent(buildOpponent(await readArmyFiles(f, () => {}), editionId, ents, index, f[0].name))); }} />
+        {inviting && <p className="muted small">They tap <b>Join</b>, pick their army and scan the code you get below. Their army then appears here.</p>}
+        {solo && <p className="muted small">Upload their list, or paste it below.</p>}
         {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
         {!wide && missionStep}
         {note}

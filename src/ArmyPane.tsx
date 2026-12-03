@@ -83,7 +83,6 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
         <input type="file" multiple disabled={busy} accept="application/pdf,image/*,.txt,text/plain"
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void run(async () => finish(await readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name)); }} />
       </label>
-      <p className="muted small">PDF, screenshots or a text file.</p>
       <h3>Or paste it as text</h3>
       <textarea className="paste" rows={6} placeholder="Paste the text of your list here" value={paste} onChange={(e) => setPaste(e.target.value)} />
       <button className="primary" disabled={busy || !paste.trim()} onClick={() => void run(async () => { await finish(readArmyText(paste), 'pasted text'); setPaste(''); })}>Read pasted list</button>

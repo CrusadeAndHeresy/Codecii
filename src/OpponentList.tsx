@@ -2,11 +2,18 @@
 // It is read on this phone, matched to the host's library, and kept with the game (not in the host's saved armies).
 import { useState } from 'react';
 import { buildArmy, makeLookup, SURE, unitPoints, type Army, type Reading } from './army';
-import { readArmyFiles, readArmyText } from './armyRead';
+import { readArmyText } from './armyRead';
 import type { Entity } from './model';
 import type { EditionIndex } from './search';
 
 export const armySummary = (a: Army) => `${a.name} · ${a.units.length} unit${a.units.length === 1 ? '' : 's'} · ${a.units.reduce((t, u) => t + unitPoints(u), 0)} pts`;
+
+// Turn a reading of their list into an army matched to this phone's library.
+export const buildOpponent = (reading: Reading, editionId: string, ents: Map<string, Entity>, index: EditionIndex, sourceName: string): Army => {
+  if (!reading.units.length) throw new Error('No units found. Try pasting the text of their list or choosing a clearer screenshot.');
+  const all = [...ents.values()];
+  return buildArmy(reading, { editionId, units: all.filter((e) => e.type === 'unit'), look: makeLookup(all, [...index.rules.values()]) }, sourceName);
+};
 
 export default function OpponentList({ value, onChange, armies, editionId, ents, index }: {
   value?: Army; onChange: (a?: Army) => void; armies: Army[]; editionId: string; ents: Map<string, Entity>; index: EditionIndex;
@@ -18,10 +25,7 @@ export default function OpponentList({ value, onChange, armies, editionId, ents,
   const read = async (job: () => Promise<Reading>, sourceName: string) => {
     setBusy(true); setMsg(undefined);
     try {
-      const reading = await job();
-      if (!reading.units.length) throw new Error('No units found. Try pasting the text of their list or choosing a clearer screenshot.');
-      const all = [...ents.values()];
-      onChange(buildArmy(reading, { editionId, units: all.filter((e) => e.type === 'unit'), look: makeLookup(all, [...index.rules.values()]) }, sourceName));
+      onChange(buildOpponent(await job(), editionId, ents, index, sourceName));
       setPaste(''); setMsg(undefined);
     } catch (e) {
       setMsg({ text: (e as Error).message || 'Could not read that.', bad: true });
@@ -43,7 +47,6 @@ export default function OpponentList({ value, onChange, armies, editionId, ents,
 
   return (
     <>
-      <p className="muted small">They don’t need the app. Add their list here, or leave it out.</p>
       {armies.length > 0 && (
         <label className="field">One of your saved armies
           <select value="" disabled={busy} onChange={(e) => onChange(armies.find((a) => a.id === e.target.value))}>
@@ -56,13 +59,6 @@ export default function OpponentList({ value, onChange, armies, editionId, ents,
         <textarea className="paste" rows={4} placeholder="Paste the text of their list here" value={paste} onChange={(e) => setPaste(e.target.value)} />
       </label>
       <button className="small-btn wide" disabled={busy || !paste.trim()} onClick={() => void read(async () => readArmyText(paste), 'pasted text')}>Read pasted list</button>
-      <label className={`file-btn wide${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Choose their PDF or screenshots'}
-        <input type="file" multiple disabled={busy} accept="application/pdf,image/*,.txt,text/plain"
-          onChange={(e) => {
-            const f = Array.from(e.target.files ?? []); e.target.value = '';
-            if (f.length) void read(() => readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name);
-          }} />
-      </label>
       {msg && <div className={msg.bad ? 'error' : 'note'} role={msg.bad ? 'alert' : undefined}>{msg.text}</div>}
     </>
   );
