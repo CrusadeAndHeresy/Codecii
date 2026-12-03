@@ -39,3 +39,24 @@ export async function dropShare(short?: string): Promise<void> {
   if (!short || !isShort(short)) return;
   try { await timeout(supabase.rpc('codecii_share_drop', { p_code: short.trim().toUpperCase().replace(/^CDC2\./, '') })); } catch { /* it expires on its own */ }
 }
+
+const bare = (short: string) => short.trim().toUpperCase().replace(/^CDC2\./, '');
+
+// The guest sends their army back to the host through the game's share row.
+export async function replyShare(short: string, long: string): Promise<void> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('You need a connection to send your army. Try again when you’re online.');
+  let res;
+  try { res = await timeout(supabase.rpc('codecii_share_reply', { p_code: bare(short), p_payload: long })); }
+  catch { throw new Error('Couldn’t reach the server. Check your connection and send again.'); }
+  if (res.error) throw new Error('Couldn’t send your army. Check you’re signed in and try again.');
+  if (res.data !== true) throw new Error('That game has ended or already has an opponent. Ask the host for a new game code.');
+}
+
+// The host asks whether an army has arrived. Undefined while nothing is there (or the server can't be reached).
+export async function takeReply(short: string): Promise<string | undefined> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return undefined;
+  try {
+    const { data, error } = await timeout(supabase.rpc('codecii_share_take_reply', { p_code: bare(short) }));
+    return !error && typeof data === 'string' && data ? data : undefined;
+  } catch { return undefined; }
+}
