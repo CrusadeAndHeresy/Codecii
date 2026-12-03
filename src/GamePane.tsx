@@ -25,11 +25,13 @@ type Game = Omit<GamePack, 'guest'> & { guest?: Army; solo?: boolean; shareCode?
 const KEY = 'game';
 const points = (a: Army) => a.units.reduce((t, u) => t + unitPoints(u), 0);
 
-export default function GamePane({ index, editionId, open, wide, aside }: {
-  index?: EditionIndex; editionId?: string; open: (nav: string) => void; wide?: boolean; aside?: HTMLElement | null;
+export default function GamePane({ index, editionId, open, wide, aside, head }: {
+  index?: EditionIndex; editionId?: string; open: (nav: string) => void; wide?: boolean; aside?: HTMLElement | null; head?: HTMLElement | null;
 }) {
   // On a tablet the screen builds left to right: steps and armies on the left, the mission on the right.
   const right = (node: ReactNode) => (wide ? (aside ? createPortal(node, aside) : null) : node);
+  // The title row sits above both columns, so the first heading in each starts on the same line.
+  const top = (node: ReactNode) => (wide ? (head ? createPortal(node, head) : null) : node);
   const [view, setView] = useKept<View>('game.view', 'home');
   const [armies, setArmies] = useState<Army[]>([]);
   const [ents, setEnts] = useState<Map<string, Entity>>(new Map());
@@ -62,7 +64,7 @@ export default function GamePane({ index, editionId, open, wide, aside }: {
   useEffect(() => { void load(); }, [load]);
 
   const tree = useMemo(() => missionTree(index?.rules.values() ?? []), [index]);
-  const go = (v: View) => { setView(v); setMsg(''); setCode(''); setTheirs(undefined); setMode(''); setOpponent(undefined); scrollToTop(); };
+  const go = (v: View) => { setView(v); setMsg(''); setCode(''); setTheirs(undefined); setMode(v === 'host' ? 'app' : ''); setOpponent(undefined); scrollToTop(); };
 
   if (!editionId || !index) return <div className="empty">Import a rules file first.</div>;
 
@@ -126,7 +128,7 @@ export default function GamePane({ index, editionId, open, wide, aside }: {
   const note = msg && <div className="note" role="alert">{msg}</div>;
 
   if (view === 'share') return (
-    <div className="pad game">{back}<h2>Share my list</h2>
+    <div className="pad game">{top(<>{back}<h2>Share my list</h2></>)}
       {armies.length ? pickArmy(mine, share) : <p className="muted">Read a list on the Army tab first.</p>}
       {note}
       {code && <><p>Show this to the host.</p><QrCode code={code} /></>}
@@ -142,16 +144,19 @@ export default function GamePane({ index, editionId, open, wide, aside }: {
       </>
     );
     return (
-      <div className="pad game">{back}<h2>Host a game</h2>
+      <div className="pad game">{top(<>{back}<h2>Host a game</h2></>)}
         {!wide && missionStep}
-        <h3>{wide ? 'Your army' : '2. Your army'}</h3>
+        <h3>{wide ? 'Armies' : '2. Armies'}</h3>
         {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
-        <h3>{wide ? 'Your opponent' : '3. Your opponent'}</h3>
+        <div className="fieldlabel">Opponent’s army</div>
         <div className="bgrid">
-          <button className={`small-btn${mode === 'app' ? ' on' : ''}`} aria-pressed={mode === 'app'} onClick={() => { setMode('app'); setMsg(''); }}>Has Codecii</button>
-          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>Use this device</button>
+          <button className={`small-btn${mode === 'app' ? ' on' : ''}`} aria-pressed={mode === 'app'} onClick={() => { setMode('app'); setMsg(''); }}>Scan their QR</button>
+          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>This device</button>
         </div>
-        {mode === 'app' && (theirs ? <div className="note">{armySummary(theirs.army)}</div> : <Scanner label="Scan opponent’s list" onCode={scanned('list')} />)}
+        {mode === 'app' && !theirs && <p className="muted small">Your opponent opens <b>Game › Share my list</b> and shows you their code. It works without a camera too: paste it below.</p>}
+        {mode === 'app' && (theirs
+          ? <div className="note">{armySummary(theirs.army)} <button className="small-btn" onClick={() => setTheirs(undefined)}>Scan again</button></div>
+          : <Scanner label="Scan opponent’s list" onCode={scanned('list')} />)}
         {mode === 'app' && theirs && checkBooks(theirs.books, sources).map((w) => <div className="note" key={w}>{w}</div>)}
         {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
         {note}
@@ -162,7 +167,7 @@ export default function GamePane({ index, editionId, open, wide, aside }: {
   }
 
   if (view === 'join') return (
-    <div className="pad game">{back}<h2>Join a game</h2>
+    <div className="pad game">{top(<>{back}<h2>Join a game</h2></>)}
       <p className="muted">Scan the host’s game code.</p>
       <Scanner label="Scan game code" onCode={scanned('game')} />
       {note}
@@ -171,12 +176,14 @@ export default function GamePane({ index, editionId, open, wide, aside }: {
 
   return (
     <div className="pad game">
-      <h2>Game</h2>
-      <div className="bgrid">
-        <button className="small-btn" onClick={() => go('share')}>Share my list</button>
-        <button className="small-btn" onClick={() => go('host')}>Host</button>
-        <button className="small-btn" onClick={() => go('join')}>Join</button>
-      </div>
+      {top(<>
+        <h2>Game</h2>
+        <div className="bgrid">
+          <button className="small-btn" onClick={() => go('share')}>Share my list</button>
+          <button className="small-btn" onClick={() => go('host')}>Host</button>
+          <button className="small-btn" onClick={() => go('join')}>Join</button>
+        </div>
+      </>)}
       {game
         ? <GameView key={game.createdAt} right={right} wide={!!wide} showCode={fresh} game={game} ents={ents} sources={sources} index={index} open={open}
             onEnd={async () => { if (confirm('End this game? It is cleared from this phone and its game code stops working.')) { await dropShare(game.shareCode); await db.meta.delete(KEY); setGame(undefined); } }} />
@@ -223,9 +230,8 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
       )}
     </>
   );
-  return (
+  const status = (
     <>
-      {wide && right(missionBlock)}
       {warnings.map((w) => <div className="note" key={w}>{w}</div>)}
       {game.solo
         ? <div className="note">Running on this device only. Pass it across when your opponent needs it.</div>
@@ -237,6 +243,12 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
               <button className="primary" onClick={() => setShow(false)}>Opponent has it</button>
             </section>
           : <button className="primary" onClick={() => setShow(true)}>Show game code to opponent</button>}
+    </>
+  );
+  return (
+    <>
+      {wide && right(missionBlock)}
+      {!wide && status}
       {!wide && missionBlock}
       <h3>Armies</h3>
       <div className="bgrid">
@@ -244,6 +256,7 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
           <button key={s} className={`small-btn${side === s ? ' on' : ''}`} onClick={() => setSide(s)}>{game[s] ? `${game[s].name} · ${points(game[s])} pts` : 'Opponent · no list'}</button>
         ))}
       </div>
+      {wide && status}
       {!army && <p className="muted">No list for your opponent. You still have the mission and your army.</p>}
       {army && groupByRole(army.units, ents).map((g) => (
         <section key={side + g.role}>

@@ -37,6 +37,7 @@ export default function App() {
   const [tray, setTray] = useState<TrayRef[]>(() => { try { return JSON.parse(pref.get('tray') ?? '[]'); } catch { return []; } });
   const splitRef = useRef<HTMLDivElement>(null);
   const [asideEl, setAsideEl] = useState<HTMLElement | null>(null);
+  const [headEl, setHeadEl] = useState<HTMLElement | null>(null);
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
   // Search and Game read best side by side. Army stays a quick-reference page of dropdowns, so it keeps the whole width.
   const split = wide && (tab === 'search' || tab === 'game');
@@ -105,7 +106,7 @@ export default function App() {
   ) : (
     <>
       {tab === 'army' && <ArmyPane index={index} editionId={editionId} open={open} wide={wide} onActive={setArmyOpen} />}
-      {tab === 'game' && <GamePane index={index} editionId={editionId} open={open} wide={wide} aside={asideEl} />}
+      {tab === 'game' && <GamePane index={index} editionId={editionId} open={open} wide={wide} aside={asideEl} head={headEl} />}
       {tab === 'search' && (
         <SearchPane index={index} editionId={editionId} version={version} onOpen={openFresh} selected={current} openCats={openCats} setOpenCats={setOpenCats}
           bookId={bookId} books={hasBooks ? index!.books : []} setBook={(b) => { setBookPick(b); setOpenCats([]); setStack([]); }} />
@@ -177,6 +178,7 @@ export default function App() {
       </nav>
       </div>
 
+      {split && tab === 'game' && <div className="gamehead pad game" ref={setHeadEl} />}
       {split ? (
         <div className={`split${tab === 'game' ? ' noalign' : ''}`} ref={splitRef}>
           <div className="pane">{main}</div>
