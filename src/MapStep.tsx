@@ -23,7 +23,7 @@ export default function MapStep({ mission, random, value, onChange, index, open 
   const roll = () => onChange(pickOne(faces)!);
   const picking = names.length > 1 && (!mission.mapDefault || other);
 
-  const section = <MapSection key={mission.id} missionId={mission.id} deployment={entry} index={index} open={open} />;
+  const section = <MapSection key={mission.id} missionId={mission.id} deployment={entry} index={index} open={open} startOpen={false} />;
   if (!names.length) return <><p className="muted small">No separate deployment map to pick for this mission.</p>{section}</>;
   return (
     <>

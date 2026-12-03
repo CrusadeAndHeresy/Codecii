@@ -78,12 +78,13 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
   return (
     <div className="pad">
       <h2>Armies</h2>
-      <p className="muted">Read a list from a PDF, a screenshot or pasted text. It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
-      <label className={`file-btn${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Choose a PDF or screenshots'}
+      <p className="muted">Add your army list. It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
+      <label className={`file-btn${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Upload a list'}
         <input type="file" multiple disabled={busy} accept="application/pdf,image/*,.txt,text/plain"
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void run(async () => finish(await readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name)); }} />
       </label>
-      <h3>Or paste the list</h3>
+      <p className="muted small">PDF, screenshots or a text file.</p>
+      <h3>Or paste it as text</h3>
       <textarea className="paste" rows={6} placeholder="Paste the text of your list here" value={paste} onChange={(e) => setPaste(e.target.value)} />
       <button className="primary" disabled={busy || !paste.trim()} onClick={() => void run(async () => { await finish(readArmyText(paste), 'pasted text'); setPaste(''); })}>Read pasted list</button>
       {msg && <div className={msg.bad ? 'error' : 'note'}>{msg.text}</div>}

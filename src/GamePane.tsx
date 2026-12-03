@@ -136,7 +136,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
     };
     if (inviting) {
       const code = await putShare(await encodePack(g), GAME_MINUTES);
-      if (!code) throw new Error('Inviting an opponent needs a connection. Connect and try again, or choose This device.');
+      if (!code) throw new Error('Inviting an opponent needs a connection. Connect and try again, or choose Entered here.');
       g.shareCode = code; g.waiting = true;
     }
     await keep(g, !solo);
@@ -157,22 +157,23 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
     // Side by side: armies on the left, the mission on the right, the same as once the game is running.
     const missionStep = (
       <>
-        <h3>{wide ? 'Mission' : '1. Mission'}</h3>
+        <h3>{wide ? 'Mission' : '2. Mission'}</h3>
         <MissionPicker tree={tree} value={mission} onChange={setMission} map={map} onMap={setMap} variant={variant} onVariant={setVariant} index={index} open={open} />
       </>
     );
     return (
       <div className="pad game">{top(<>{back}<h2>Host a game</h2></>)}
-        {!wide && missionStep}
-        <h3>{wide ? 'Armies' : '2. Armies'}</h3>
+        <h3>{wide ? 'Armies' : '1. Armies'}</h3>
         {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
-        <div className="fieldlabel">Opponent</div>
+        <div className="fieldlabel">Opponent’s army</div>
         <div className="bgrid">
-          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>Their own device</button>
-          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>This device</button>
+          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>From their phone</button>
+          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>Entered here</button>
         </div>
-        {inviting && <p className="muted small">Tap the button below and a QR code appears. Your opponent taps <b>Join</b>, picks their army and scans it. Their army then shows up here.</p>}
+        {inviting && <p className="muted small">They tap <b>Join</b> on their phone, pick their army and scan the code you get below. Their army then appears here.</p>}
+        {solo && <p className="muted small">One phone for both of you: choose or read their list here.</p>}
         {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
+        {!wide && missionStep}
         {note}
         {!missionSet && <p className="muted small">Choose a mission to begin.</p>}
         <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : 'Make game and show code'}</button>
