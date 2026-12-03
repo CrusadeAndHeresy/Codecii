@@ -12,7 +12,7 @@ import { booksFor, checkBooks, decodePack, encodePack, expired, mergeBooks, trim
 import { scrollToTop } from './scroll';
 import { GAME_MINUTES, LIST_MINUTES, dropShare, getShare, isShort, putShare } from './shares';
 import MissionPicker from './MissionPicker';
-import MissionDrop from './MissionDrop';
+import MissionBody from './MissionBody';
 import MapSection from './MapSection';
 import { useKept } from './useKept';
 import OpponentList, { armySummary } from './OpponentList';
@@ -133,24 +133,33 @@ export default function GamePane({ index, editionId, open, wide, aside }: {
     </div>
   );
 
-  if (view === 'host') return (
-    <div className="pad game">{back}<h2>Host a game</h2>
-      <h3>1. Mission</h3>
-      <MissionPicker aside={wide ? aside : undefined} tree={tree} value={mission} onChange={setMission} map={map} onMap={setMap} variant={variant} onVariant={setVariant} index={index} open={open} />
-      <h3>2. Your army</h3>
-      {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
-      <h3>3. Your opponent</h3>
-      <div className="bgrid">
-        <button className={`small-btn${mode === 'app' ? ' on' : ''}`} aria-pressed={mode === 'app'} onClick={() => { setMode('app'); setMsg(''); }}>Has Codecii</button>
-        <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>Use this device</button>
+  if (view === 'host') {
+    // Side by side: armies on the left, the mission on the right, the same as once the game is running.
+    const missionStep = (
+      <>
+        <h3>{wide ? 'Mission' : '1. Mission'}</h3>
+        <MissionPicker tree={tree} value={mission} onChange={setMission} map={map} onMap={setMap} variant={variant} onVariant={setVariant} index={index} open={open} />
+      </>
+    );
+    return (
+      <div className="pad game">{back}<h2>Host a game</h2>
+        {!wide && missionStep}
+        <h3>{wide ? 'Your army' : '2. Your army'}</h3>
+        {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
+        <h3>{wide ? 'Your opponent' : '3. Your opponent'}</h3>
+        <div className="bgrid">
+          <button className={`small-btn${mode === 'app' ? ' on' : ''}`} aria-pressed={mode === 'app'} onClick={() => { setMode('app'); setMsg(''); }}>Has Codecii</button>
+          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>Use this device</button>
+        </div>
+        {mode === 'app' && (theirs ? <div className="note">{armySummary(theirs.army)}</div> : <Scanner label="Scan opponent’s list" onCode={scanned('list')} />)}
+        {mode === 'app' && theirs && checkBooks(theirs.books, sources).map((w) => <div className="note" key={w}>{w}</div>)}
+        {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
+        {note}
+        <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : 'Lock lists and make game'}</button>
+        {wide && right(missionStep)}
       </div>
-      {mode === 'app' && (theirs ? <div className="note">{armySummary(theirs.army)}</div> : <Scanner label="Scan opponent’s list" onCode={scanned('list')} />)}
-      {mode === 'app' && theirs && checkBooks(theirs.books, sources).map((w) => <div className="note" key={w}>{w}</div>)}
-      {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
-      {note}
-      <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : 'Lock lists and make game'}</button>
-    </div>
-  );
+    );
+  }
 
   if (view === 'join') return (
     <div className="pad game">{back}<h2>Join a game</h2>
@@ -195,21 +204,21 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
       <h3>Mission</h3>
       {game.mission
         ? index.rules.has(game.mission.ruleId)
-          ? (
-            <>
-              <p className="rolled"><b>{game.mission.name}</b></p>
-              <MissionDrop ruleId={game.mission.ruleId} name="Mission details" index={index} open={open} mission />
-            </>
-          )
+          ? <p className="rolled"><b>{game.mission.name}</b>{game.variant ? <span className="muted"> · played as {game.variant}</span> : null}</p>
           : <div className="note">{game.mission.name} isn’t in your library.</div>
         : <p className="muted small">No mission chosen.</p>}
-      {game.variant && <p>Played as <b>{game.variant}</b>.</p>}
       {game.mission && (
         <>
           <h3>Maps</h3>
           <MapSection missionId={game.mission.ruleId} index={index} open={open}
             deployment={game.map && index.rules.has(game.map.ruleId) ? { id: game.map.ruleId, name: game.map.name } : undefined} />
           {game.map && !index.rules.has(game.map.ruleId) && <div className="note">{game.map.name} isn’t in your library.</div>}
+          {index.rules.has(game.mission.ruleId) && (
+            <>
+              <h3>Mission details</h3>
+              <MissionBody ruleId={game.mission.ruleId} index={index} open={open} />
+            </>
+          )}
         </>
       )}
     </>

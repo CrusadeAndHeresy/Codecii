@@ -40,6 +40,7 @@ export default function App() {
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
   // Search and Game read best side by side. Army stays a quick-reference page of dropdowns, so it keeps the whole width.
   const split = wide && (tab === 'search' || tab === 'game');
+  const [armyOpen, setArmyOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const bump = () => setVersion((v) => v + 1);
@@ -103,7 +104,7 @@ export default function App() {
     <div className="loading" role="status"><div className="spin" /><div>Getting your rules ready…</div></div>
   ) : (
     <>
-      {tab === 'army' && <ArmyPane index={index} editionId={editionId} open={open} />}
+      {tab === 'army' && <ArmyPane index={index} editionId={editionId} open={open} wide={wide} onActive={setArmyOpen} />}
       {tab === 'game' && <GamePane index={index} editionId={editionId} open={open} wide={wide} aside={asideEl} />}
       {tab === 'search' && (
         <SearchPane index={index} editionId={editionId} version={version} onOpen={openFresh} selected={current} openCats={openCats} setOpenCats={setOpenCats}
@@ -135,7 +136,7 @@ export default function App() {
 
   return (
     <div className="shell">
-    <div className={`scroll${split ? ' fixed' : ''}`}><div className="app">
+    <div className={`scroll${split || (wide && tab === 'army' && armyOpen) ? ' fixed' : ''}`}><div className="app">
       <div className="chrome">
       <header className="top">
         <div className="brandrow">
@@ -180,7 +181,7 @@ export default function App() {
         <div className={`split${tab === 'game' ? ' noalign' : ''}`} ref={splitRef}>
           <div className="pane">{main}</div>
           <div className="pane card-pane">
-            {tab === 'game' && !current ? <div className="aside" ref={setAsideEl} /> : detail ?? <div className="empty">Pick a rule or unit to read it here.</div>}
+            {tab === 'game' && !current ? <div className="aside pad game" ref={setAsideEl} /> : detail ?? <div className="empty">Pick a rule or unit to read it here.</div>}
           </div>
         </div>
       ) : showDetail ? detail : main}

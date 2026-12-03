@@ -327,9 +327,20 @@ details.intro[open] > summary::before { content: '▾ '; }
   .scroll.fixed .card-pane { position: static; max-height: none; margin-top: var(--offset, 0px); }
   .scroll.fixed .noalign .card-pane { margin-top: 0; }
   .aside:empty::before { content: 'Mission details appear here.'; color: var(--muted); display: block; padding: 8px 0; }
-  /* Army on a tablet: two columns of the same quick-reference cards, dropdowns and all. */
+  /* Army on a tablet or laptop: a plain list of units on the left, and the ones you open sit on the right. */
   .scroll:not(.fixed) .app { max-width: 1040px; }
-  .units { column-count: 2; column-gap: var(--gutter); }
-  .units .rolehead { break-after: avoid; margin-top: 0; padding-top: 16px; }
-  .units .ucard { break-inside: avoid; }
+  .armysplit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .armybar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+  .armybar .back { margin: 0; }
+  .armytitle { flex: 1; min-width: 200px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .armytitle h2 { margin: 0; }
+  .armybtns { display: flex; gap: 8px; }
+  .armysplit .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gutter); margin-top: 6px; }
+  .armysplit .pane { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-bottom: 96px; }
+  .armysplit .pane.opened { border-left: 1px solid var(--line); padding-left: var(--gutter); }
+  .armysplit .pane.opened .ucard:first-child { margin-top: 0; }
+  .urow { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px; margin: 6px 0; text-align: left;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
+  .urow.on { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+  .urow-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 }

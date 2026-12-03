@@ -20,7 +20,12 @@ const store = {
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 const LEGIONS = ['Dark Angels', "Emperor's Children", 'Iron Warriors', 'White Scars', 'Space Wolves', 'Imperial Fists', 'Night Lords', 'Blood Angels', 'Iron Hands', 'World Eaters', 'Ultramarines', 'Death Guard', 'Thousand Sons', 'Sons of Horus', 'Word Bearers', 'Salamanders', 'Raven Guard', 'Alpha Legion', 'Shattered Legions', 'Blackshields'];
-export default function ArmyPane({ index, editionId, open }: { index?: EditionIndex; editionId?: string; open: (nav: string) => void }) {
+// Units left open on the wide layout, kept per army so coming back from a unit page finds them as they were.
+const openMemory = new Map<string, string[]>();
+
+export default function ArmyPane({ index, editionId, open, wide, onActive }: {
+  index?: EditionIndex; editionId?: string; open: (nav: string) => void; wide?: boolean; onActive?: (on: boolean) => void;
+}) {
   const [armies, setArmies] = useState<Army[]>([]);
   const [ents, setEnts] = useState<Map<string, Entity>>(new Map());
   const [activeId, setActiveId] = useState<string | undefined>(store.get);
@@ -41,6 +46,7 @@ export default function ArmyPane({ index, editionId, open }: { index?: EditionIn
   useEffect(() => { void load(); }, [load]);
 
   const active = armies.find((a) => a.id === activeId);
+  useEffect(() => { onActive?.(!!active); return () => onActive?.(false); }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (id?: string) => { setActiveId(id); store.set(id ?? ''); setEdit(false); scrollToTop(); };
   const save = async (a: Army) => { await db.armies.put({ ...a, updatedAt: Date.now() }); await load(); };
 
@@ -63,7 +69,7 @@ export default function ArmyPane({ index, editionId, open }: { index?: EditionIn
 
   if (active) {
     return (
-      <ArmyPage army={active} ents={ents} index={index} open={open} edit={edit} setEdit={setEdit}
+      <ArmyPage wide={!!wide} army={active} ents={ents} index={index} open={open} edit={edit} setEdit={setEdit}
         onBack={() => pick(undefined)} onSave={save}
         onDelete={async () => { if (confirm(`Delete “${active.name}”?`)) { await db.armies.delete(active.id); await load(); pick(undefined); } }} />
     );
@@ -105,8 +111,8 @@ export default function ArmyPane({ index, editionId, open }: { index?: EditionIn
 
 // ---------- One army ----------
 
-function ArmyPage({ army, ents, index, open, edit, setEdit, onBack, onSave, onDelete }: {
-  army: Army; ents: Map<string, Entity>; index: EditionIndex; open: (n: string) => void; edit: boolean; setEdit: (b: boolean) => void;
+function ArmyPage({ wide, army, ents, index, open, edit, setEdit, onBack, onSave, onDelete }: {
+  wide: boolean; army: Army; ents: Map<string, Entity>; index: EditionIndex; open: (n: string) => void; edit: boolean; setEdit: (b: boolean) => void;
   onBack: () => void; onSave: (a: Army) => Promise<void>; onDelete: () => void;
 }) {
   const groups = useMemo(() => groupByRole(army.units, ents), [army, ents]);
@@ -115,6 +121,65 @@ function ArmyPage({ army, ents, index, open, edit, setEdit, onBack, onSave, onDe
   const total = army.units.reduce((t, u) => t + unitPoints(u), 0);
   const setUnit = (u: ArmyUnit | null, id: string) => onSave({ ...army, units: u ? army.units.map((x) => (x.id === id ? u : x)) : army.units.filter((x) => x.id !== id) });
   const unsure = army.units.filter((u) => !u.entityId || (u.matchScore ?? 0) < SURE).length;
+  const [openIds, setOpenIds] = useState<string[]>(() => (openMemory.get(army.id) ?? []).filter((id) => army.units.some((u) => u.id === id)));
+  const setOpenUnits = (ids: string[]) => { openMemory.set(army.id, ids); setOpenIds(ids); };
+  // Newest first, so a unit you just tapped is at the top of the right-hand side.
+  const toggleUnit = (id: string) => setOpenUnits(openIds.includes(id) ? openIds.filter((x) => x !== id) : [id, ...openIds]);
+
+  // Wide screens: a plain list of units on the left, and the ones you tap open on the right, as many as you like.
+  if (wide) {
+    return (
+      <div className="armysplit pad">
+        <div className="armybar">
+          <button className="back" onClick={onBack}>‹ Armies</button>
+          <div className="armytitle">
+            <h2>{army.name}</h2>
+            <span className="muted">{army.units.length} unit{army.units.length === 1 ? '' : 's'} · {total} pts{army.total != null && army.total !== total ? ` (list says ${army.total})` : ''}</span>
+          </div>
+          <div className="armybtns">
+            <button className={`small-btn${edit ? ' on' : ''}`} onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button>
+            <button className="small-btn" onClick={() => setOpenUnits(army.units.map((u) => u.id))}>Open all</button>
+            <button className="small-btn" onClick={() => setOpenUnits([])}>Close all</button>
+            {edit && <button className="small-btn danger" onClick={onDelete}>Delete army</button>}
+          </div>
+        </div>
+        {army.notes.map((n, i) => <div className="note" key={i}>{n}</div>)}
+        {unsure > 0 && <div className="note">{unsure} unit{unsure === 1 ? ' needs' : 's need'} a quick check. Open it and use its “Check this match” box.</div>}
+        <div className="cols">
+          <div className="pane">
+            {groups.map((g) => (
+              <section key={g.role}>
+                <h3 className="rolehead">{g.role}<span>{g.units.length} · {g.pts} pts</span></h3>
+                {g.units.map((u) => {
+                  const e = u.entityId ? ents.get(u.entityId) : undefined;
+                  const on = openIds.includes(u.id);
+                  const n = u.copies.length;
+                  const bad = !e || (u.matchScore ?? 0) < SURE;
+                  return (
+                    <button key={u.id} className={`urow${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggleUnit(u.id)}>
+                      <span className="urow-name">{e?.name ?? u.listName}{n > 1 ? ` ×${n}` : ''}{bad && <span className="badge warn">Check</span>}</span>
+                      <span className="muted small">{unitModels(u)} model{unitModels(u) === 1 ? '' : 's'}{unitPoints(u) > 0 ? ` · ${unitPoints(u)} pts` : ''}</span>
+                    </button>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
+          <div className="pane opened">
+            {!openIds.length && <div className="empty">Tap units on the left to open them here. Open as many as you like.</div>}
+            {openIds.map((id) => {
+              const u = army.units.find((x) => x.id === id);
+              return u && (
+                <UnitCard key={u.id} unit={u} entity={u.entityId ? ents.get(u.entityId) : undefined} look={look} index={index} open={open} edit={edit}
+                  fold={fold} onClose={() => toggleUnit(u.id)} onChange={(next) => setUnit(next, u.id)} />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="pad">
       <button className="back" onClick={onBack}>‹ Armies</button>
@@ -147,13 +212,14 @@ function ArmyPage({ army, ents, index, open, edit, setEdit, onBack, onSave, onDe
 
 // ---------- One unit card (all copies of the unit share it) ----------
 
-export function UnitCard({ readOnly, unit, entity, look, index, open, edit, fold, onChange }: {
-  readOnly?: boolean;
+export function UnitCard({ readOnly, onClose, unit, entity, look, index, open, edit, fold, onChange }: {
+  readOnly?: boolean; onClose?: () => void; // onClose: shown opened, with a Close button in place of Show/Hide
   unit: ArmyUnit; entity?: Entity; look: GearLookup; index: EditionIndex; open: (n: string) => void; edit: boolean;
   fold: { n: number; folded: boolean }; onChange: (u: ArmyUnit | null) => void;
 }) {
   const [model, setModel] = useState<UnitCardModel>();
-  const [folded, setFolded] = useState(true);
+  const [foldedState, setFolded] = useState(true);
+  const folded = onClose ? false : foldedState;
   useEffect(() => { if (fold.n) setFolded(fold.folded); }, [fold]);
   // Rebuilt whenever the unit, its match or any wargear changes.
   const key = JSON.stringify([unit.entityId, unit.listName, unit.copies.map((c) => [c.models, c.gear])]);
@@ -177,7 +243,9 @@ export function UnitCard({ readOnly, unit, entity, look, index, open, edit, fold
       <div className="uhead">
         <div className="uline">
           <button className="uname" disabled={!entity} onClick={() => entity && open('e:' + entity.id)}>{name}{entity && <span className="rb-go">›</span>}</button>
-          <button className="small-btn fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>{folded ? 'Show' : 'Hide'}</button>
+          {onClose
+            ? <button className="small-btn fold" onClick={onClose}>Close</button>
+            : <button className="small-btn fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>{folded ? 'Show' : 'Hide'}</button>}
         </div>
         <div className="badges">
           {count > 1 && <span className="badge">×{count}</span>}
