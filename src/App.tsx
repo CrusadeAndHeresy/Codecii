@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { db } from './db';
 import type { Edition, Entity, GameSystem, LibImage, Rule, Source, Tier } from './model';
 import { buildEditionIndex, type EditionIndex, type Hit, type HitKind, type Scope } from './search';
@@ -35,7 +35,13 @@ export default function App() {
   const [bookPick, setBookPick] = useState<string | undefined>(pref.get('book') || undefined);
   const [stack, setStack] = useState<Nav[]>([]);
   const [tray, setTray] = useState<TrayRef[]>(() => { try { return JSON.parse(pref.get('tray') ?? '[]'); } catch { return []; } });
+  const splitRef = useRef<HTMLDivElement>(null);
+  const [asideEl, setAsideEl] = useState<HTMLElement | null>(null);
+  const [headEl, setHeadEl] = useState<HTMLElement | null>(null);
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
+  // Search and Game read best side by side. Army stays a quick-reference page of dropdowns, so it keeps the whole width.
+  const split = wide && (tab === 'search' || tab === 'game');
+  const [armyOpen, setArmyOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const bump = () => setVersion((v) => v + 1);
@@ -68,14 +74,14 @@ export default function App() {
     buildEditionIndex(db, editionId).then(setIndex);
   }, [editionId, version]);
 
-  const open = useCallback((nav: Nav) => { if (!wide) { rememberScroll(); scrollToTop(); } setStack((s) => [...s, nav]); }, [wide]);
-  const openFresh = (nav: Nav) => { if (!wide) { rememberScroll(); scrollToTop(); } setStack([nav]); };
+  const open = useCallback((nav: Nav) => { if (!split) { rememberScroll(); scrollToTop(); } setStack((s) => [...s, nav]); }, [split]);
+  const openFresh = (nav: Nav) => { if (!split) { rememberScroll(); scrollToTop(); } setStack([nav]); };
   const back = () => { setStack((s) => s.slice(0, -1)); restoreScroll(); };
   const current = stack[stack.length - 1];
   const edition = editions.find((e) => e.id === editionId);
   const inTray = (ref: TrayRef) => tray.includes(ref);
   const toggleTray = (ref: TrayRef) => setTray((t) => (t.includes(ref) ? t.filter((x) => x !== ref) : [...t, ref]));
-  const nav = { open, back: wide && stack.length < 2 ? undefined : back, inTray, toggleTray };
+  const nav = { open, back: split && stack.length < 2 && tab !== 'game' ? undefined : back, inTray, toggleTray };
 
   let detail: JSX.Element | null = null;
   if (current && index) {
@@ -99,8 +105,8 @@ export default function App() {
     <div className="loading" role="status"><div className="spin" /><div>Getting your rules ready…</div></div>
   ) : (
     <>
-      {tab === 'army' && <ArmyPane index={index} editionId={editionId} open={open} />}
-      {tab === 'game' && <GamePane index={index} editionId={editionId} open={open} />}
+      {tab === 'army' && <ArmyPane index={index} editionId={editionId} open={open} wide={wide} onActive={setArmyOpen} />}
+      {tab === 'game' && <GamePane index={index} editionId={editionId} open={open} wide={wide} aside={asideEl} head={headEl} />}
       {tab === 'search' && (
         <SearchPane index={index} editionId={editionId} version={version} onOpen={openFresh} selected={current} openCats={openCats} setOpenCats={setOpenCats}
           bookId={bookId} books={hasBooks ? index!.books : []} setBook={(b) => { setBookPick(b); setOpenCats([]); setStack([]); }} />
@@ -110,11 +116,29 @@ export default function App() {
     </>
   );
   const onRules = tab === 'search' || tab === 'army' || tab === 'game';
-  const showDetail = !wide && current && onRules;
+  const showDetail = !split && current && onRules;
+
+  // Side by side, the card on the right starts level with the first entry on the left (the first unit group, result or army),
+  // not level with the left column's title and buttons above it.
+  useLayoutEffect(() => {
+    const split = splitRef.current;
+    const left = split?.firstElementChild as HTMLElement | undefined;
+    if (!split || !left) return;
+    const measure = () => {
+      const first = left.querySelector<HTMLElement>('.rolehead, ul.results');
+      const off = first ? first.getBoundingClientRect().top - left.getBoundingClientRect().top + left.scrollTop + (first.matches('.rolehead') ? first.offsetHeight + 8 : 0) : 0;
+      split.style.setProperty('--offset', `${Math.max(0, Math.min(Math.round(off), 360))}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(left);
+    const mo = new MutationObserver(measure); mo.observe(left, { childList: true, subtree: true });
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, [split, tab, loading]);
 
   return (
     <div className="shell">
-    <div className="scroll"><div className="app">
+    <div className={`scroll${split || (wide && tab === 'army' && armyOpen) ? ' fixed' : ''}`}><div className="app">
+      <div className="chrome">
       <header className="top">
         <div className="brandrow">
           <h1 className="wordmark">Codecii</h1>
@@ -126,7 +150,7 @@ export default function App() {
               <div className="menu-back" onClick={() => setMenu(false)} />
               <ul className="menu" role="menu">
                 {([['army', 'Army'], ['game', 'Game'], ['search', 'Search'], ['library', 'Library & import'], ['about', 'About']] as [Tab, string][]).map(([t, label]) => (
-                  <li key={t}><button role="menuitem" className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setMenu(false); if (!wide) setStack([]); }}>{label}</button></li>
+                  <li key={t}><button role="menuitem" className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setMenu(false); setStack([]); }}>{label}</button></li>
                 ))}
               </ul>
             </>
@@ -146,17 +170,21 @@ export default function App() {
       </header>
       <nav className="bgrid topnav" aria-label="Main">
         {(['army', 'game', 'search'] as const).map((t) => (
-          <button key={t} className={`navbtn${tab === t ? ' on' : ''}`} aria-current={tab === t ? 'page' : undefined} onClick={() => { setTab(t); if (!wide) setStack([]); }}>
+          <button key={t} className={`navbtn${tab === t ? ' on' : ''}`} aria-current={tab === t ? 'page' : undefined} onClick={() => { setTab(t); setStack([]); }}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICONS[t]}</svg>
             <span>{{ search: 'Search', army: 'Army', game: 'Game' }[t]}</span>
           </button>
         ))}
       </nav>
+      </div>
 
-      {wide && onRules ? (
-        <div className="split">
+      {split && tab === 'game' && <div className="gamehead pad game" ref={setHeadEl} />}
+      {split ? (
+        <div className={`split${tab === 'game' ? ' noalign' : ''}`} ref={splitRef}>
           <div className="pane">{main}</div>
-          <div className="pane card-pane">{detail ?? <div className="empty">Pick a rule or unit to read it here.</div>}</div>
+          <div className="pane card-pane">
+            {tab === 'game' && !current ? <div className="aside pad game" ref={setAsideEl} /> : detail ?? <div className="empty">Pick a rule or unit to read it here.</div>}
+          </div>
         </div>
       ) : showDetail ? detail : main}
       {!edition && tab === 'search' && <div className="empty">Import a rules file to get started.</div>}

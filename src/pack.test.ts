@@ -14,6 +14,11 @@ describe('game packs', () => {
     expect(await decodePack(code)).toEqual(JSON.parse(JSON.stringify(game)));
     expect(code.length).toBeLessThan(2900);
   });
+  it('accepts a game with no opponent yet, and rejects a broken guest', async () => {
+    const { guest: _g, ...open } = game;
+    expect(await decodePack(await encodePack(open))).toEqual(JSON.parse(JSON.stringify(open)));
+    await expect(decodePack(await encodePack({ ...game, guest: { name: 'x' } } as never))).rejects.toThrow();
+  });
   it('rejects other codes and malformed packs', async () => {
     await expect(decodePack('https://example.com')).rejects.toThrow();
     await expect(decodePack('CDC1.garbage')).rejects.toThrow();

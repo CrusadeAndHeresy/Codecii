@@ -27,6 +27,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* page column */
 .app { max-width: 640px; margin: 0 auto; padding: var(--gutter) var(--gutter) calc(96px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 700px) { .app { max-width: 780px; } }   /* portrait tablet: a broader column, not a stretched phone */
 @media (min-width: 900px) { .app { max-width: none; } }
 
 .top { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
@@ -174,7 +175,7 @@ button.link { background: none; border: 0; color: var(--gold); padding: 10px 0; 
 /* Stat line: one row, no boxes */
 .statline { display: flex; gap: 2px; margin: 6px 0 10px; }
 .statline > div { flex: 1 1 0; min-width: 0; text-align: center; }
-.statline span { display: block; font-size: 11px; color: var(--muted); }
+.statline span { display: block; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .statline b { display: block; font-size: 14px; font-weight: 600; }
 
 /* Swaps */
@@ -298,6 +299,9 @@ details.intro[open] > summary::before { content: '▾ '; }
 .game figure.map { margin: 8px 0; }
 .game figure.map img { width: 100%; height: auto; border-radius: 8px; }
 .game .endgame { margin-top: 24px; }
+.game .fieldlabel { margin: 14px 0 0; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.game .fieldlabel + .bgrid { margin-top: 4px; }
+.game .note .small-btn { margin-left: 8px; }
 .game .roll { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
 .game .rolled { margin: 10px 0 0; }
 .game .mission-sec { margin: 6px 0; }
@@ -309,3 +313,40 @@ details.intro[open] > summary::before { content: '▾ '; }
 .invites form { display: flex; flex-direction: column; gap: 8px; }
 .invites input { min-height: 48px; padding: 10px 12px; font-size: 1rem; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 .invites button, .auth-card .small-btn { min-height: 44px; }
+
+/* Tablet landscape (900px and up): one slim top bar, then list and card side by side, each scrolling on its own. */
+@media (min-width: 900px) {
+  .chrome { display: flex; align-items: center; gap: 14px; position: relative; margin-bottom: 12px; }
+  .chrome .top, .chrome .brandrow { display: contents; }
+  .chrome .wordmark { order: 0; text-align: left; font-size: 1.35rem; white-space: nowrap; }
+  .chrome .top-row { order: 1; flex: 1; min-width: 0; }
+  .chrome .top select { max-width: 380px; }
+  .chrome .topnav { order: 2; width: auto; margin: 0; grid-auto-columns: 124px; }
+  .chrome .menu-btn { order: 3; position: static; transform: none; }
+  .scroll.fixed { overflow: hidden; }
+  .scroll.fixed .app { height: 100%; display: flex; flex-direction: column; padding-bottom: var(--gutter); }
+  .scroll.fixed .split { flex: 1; min-height: 0; align-items: stretch; grid-template-columns: 1fr 1fr; }
+  .scroll.fixed .pane { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-bottom: 96px; }
+  .scroll.fixed .card-pane { position: static; max-height: none; margin-top: var(--offset, 0px); }
+  .scroll.fixed .noalign .card-pane { margin-top: 0; }
+  .gamehead { padding-bottom: 0; }
+  .gamehead h2 { margin-bottom: 0; }
+  .gamehead .bgrid { max-width: 520px; }
+  .aside:empty::before { content: 'Mission details appear here.'; color: var(--muted); display: block; padding: 8px 0; }
+  /* Army on a tablet or laptop: a plain list of units on the left, and the ones you open sit on the right. */
+  .scroll:not(.fixed) .app { max-width: 1040px; }
+  .armysplit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .armybar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+  .armybar .back { margin: 0; }
+  .armytitle { flex: 1; min-width: 200px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .armytitle h2 { margin: 0; }
+  .armybtns { display: flex; gap: 8px; }
+  .armysplit .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gutter); margin-top: 6px; }
+  .armysplit .pane { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-bottom: 96px; }
+  .armysplit .pane.opened { border-left: 1px solid var(--line); padding-left: var(--gutter); }
+  .armysplit .pane.opened .ucard:first-child { margin-top: 0; }
+  .urow { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px; margin: 6px 0; text-align: left;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
+  .urow.on { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+  .urow-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+}

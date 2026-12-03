@@ -1,7 +1,7 @@
 // Pick a game type first, then either choose one mission or tick a pool and roll from it.
 import { useEffect } from 'react';
 import type { EditionIndex } from './search';
-import MissionDrop from './MissionDrop';
+import MissionBody from './MissionBody';
 import { useKept } from './useKept';
 import MapStep from './MapStep';
 import { allMissions, pickOne, type MissionNode, type MissionRef } from './missions';
@@ -104,7 +104,6 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
           {chosen && (
             <>
               {random && <p className="rolled">Mission: <b>{chosen.name}</b></p>}
-              <MissionDrop key={chosen.id} ruleId={chosen.id} name="Mission details" index={index} open={open} mission />
               {chosen.variants && (
                 <>
                   <label className="field">Played as
@@ -117,6 +116,8 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
               )}
               <h3>Maps</h3>
               <MapStep mission={chosen} random={random} value={map} onChange={onMap} index={index} open={open} />
+              <h3>Mission details</h3>
+              <MissionBody key={chosen.id} ruleId={chosen.id} index={index} open={open} />
             </>
           )}
         </>

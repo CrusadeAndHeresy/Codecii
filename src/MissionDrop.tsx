@@ -35,11 +35,11 @@ export function Pics({ pics }: { pics: LibImage[] }) {
 }
 
 // `mission`: show it in sections, without pictures (its maps are in the Maps section).
-export default function MissionDrop({ ruleId, name, index, open, mission = false }: { ruleId: string; name: string; index: EditionIndex; open: (nav: string) => void; mission?: boolean }) {
-  const [opened, setOpened] = useState(false);
+export default function MissionDrop({ ruleId, name, index, open, mission = false, startOpen = false }: { ruleId: string; name: string; index: EditionIndex; open: (nav: string) => void; mission?: boolean; startOpen?: boolean }) {
+  const [opened, setOpened] = useState(startOpen);
   const pics = usePics(ruleId, opened && !mission);
   return (
-    <details className="dd" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) setOpened(true); }}>
+    <details className="dd" open={startOpen} onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) setOpened(true); }}>
       <summary><span>{name}</span></summary>
       <div className="ddbody">
         {opened && (mission

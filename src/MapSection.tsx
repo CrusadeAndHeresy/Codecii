@@ -13,9 +13,9 @@ export default function MapSection({ missionId, deployment, index, open }: {
   return (
     <>
       {deployment
-        ? <MissionDrop key={deployment.id} ruleId={deployment.id} name={`Deployment: ${deployment.name}`} index={index} open={open} />
-        : own.length > 0 && <details className="dd"><summary><span>Deployment map</span></summary><div className="ddbody"><Pics pics={own} /></div></details>}
-      {sectors.length > 0 && <details className="dd"><summary><span>Scoring map (sectors)</span></summary><div className="ddbody"><Pics pics={sectors} /></div></details>}
+        ? <MissionDrop key={deployment.id} ruleId={deployment.id} name={`Deployment: ${deployment.name}`} index={index} open={open} startOpen />
+        : own.length > 0 && <details className="dd" open><summary><span>Deployment map</span></summary><div className="ddbody"><Pics pics={own} /></div></details>}
+      {sectors.length > 0 && <details className="dd" open><summary><span>Scoring map (sectors)</span></summary><div className="ddbody"><Pics pics={sectors} /></div></details>}
     </>
   );
 }

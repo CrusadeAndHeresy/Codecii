@@ -10,7 +10,7 @@ export interface GamePack {
   mission?: { ruleId: string; name: string };
   map?: { ruleId: string; name: string };
   variant?: string;
-  host: Army; guest: Army;
+  host: Army; guest?: Army; // no guest yet: the opponent joins by scanning and sends their army back
 }
 export type Pack = ListPack | GamePack;
 
@@ -91,7 +91,7 @@ export async function decodePack(code: string): Promise<Pack> {
   } catch { throw bad; }
   if (!obj(p) || p.v !== 1 || !str(p.editionId) || !Array.isArray(p.books) || !p.books.every(okBook)) throw bad;
   if (p.type === 'list' && okArmy(p.army)) return p as unknown as ListPack;
-  if (p.type === 'game' && typeof p.createdAt === 'number' && okArmy(p.host) && okArmy(p.guest)
+  if (p.type === 'game' && typeof p.createdAt === 'number' && okArmy(p.host) && (p.guest === undefined || okArmy(p.guest))
     && okRef(p.mission) && okRef(p.map) && optStr(p.variant)) return p as unknown as GamePack;
   throw bad;
 }
