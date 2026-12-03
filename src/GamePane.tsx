@@ -15,7 +15,8 @@ import MissionPicker from './MissionPicker';
 import MissionBody from './MissionBody';
 import MapSection from './MapSection';
 import { useKept } from './useKept';
-import OpponentList, { armySummary } from './OpponentList';
+import OpponentList, { armySummary, buildOpponent } from './OpponentList';
+import { readArmyFiles } from './armyRead';
 import { findMap, missionTree } from './missions';
 
 type View = 'home' | 'host' | 'join';
@@ -40,6 +41,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   const [game, setGame] = useState<Game>();
   const [mine, setMine] = useKept('game.mine', '');
   const [mode, setMode] = useKept<Mode>('game.mode', '');
+  const oppFile = useRef<HTMLInputElement>(null);
   const [opponent, setOpponent] = useKept<Army | undefined>('game.opponent', undefined);
   const [mission, setMission] = useKept('game.mission', '');
   const [map, setMap] = useKept('game.map', '');
@@ -136,7 +138,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
     };
     if (inviting) {
       const code = await putShare(await encodePack(g), GAME_MINUTES);
-      if (!code) throw new Error('Inviting an opponent needs a connection. Connect and try again, or choose This device.');
+      if (!code) throw new Error('Inviting an opponent needs a connection. Connect and try again, or choose Entered here.');
       g.shareCode = code; g.waiting = true;
     }
     await keep(g, !solo);
@@ -157,22 +159,23 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
     // Side by side: armies on the left, the mission on the right, the same as once the game is running.
     const missionStep = (
       <>
-        <h3>{wide ? 'Mission' : '1. Mission'}</h3>
+        <h3>{wide ? 'Mission' : '2. Mission'}</h3>
         <MissionPicker tree={tree} value={mission} onChange={setMission} map={map} onMap={setMap} variant={variant} onVariant={setVariant} index={index} open={open} />
       </>
     );
     return (
       <div className="pad game">{top(<>{back}<h2>Host a game</h2></>)}
-        {!wide && missionStep}
-        <h3>{wide ? 'Armies' : '2. Armies'}</h3>
+        <h3>{wide ? 'Armies' : '1. Armies'}</h3>
         {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
-        <div className="fieldlabel">Opponent</div>
+        <div className="fieldlabel">Opponent’s army</div>
         <div className="bgrid">
-          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>Their own device</button>
-          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>This device</button>
+          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>Scan Codecii Code</button>
+          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); oppFile.current?.click(); }}>Upload Here</button>
         </div>
-        {inviting && <p className="muted small">Tap the button below and a QR code appears. Your opponent taps <b>Join</b>, picks their army and scans it. Their army then shows up here.</p>}
+        <input ref={oppFile} type="file" multiple hidden accept="application/pdf,image/*,.txt,text/plain"
+          onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void guard(async () => setOpponent(buildOpponent(await readArmyFiles(f, () => {}), editionId, ents, index, f[0].name))); }} />
         {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
+        {!wide && missionStep}
         {note}
         {!missionSet && <p className="muted small">Choose a mission to begin.</p>}
         <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : 'Make game and show code'}</button>
