@@ -22,7 +22,7 @@ body { margin: 0; background: var(--bg); color: var(--text); -webkit-text-size-a
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); }
 /* App shell: fills the screen, content scrolls inside .scroll, the tab bar is a flex child so it never moves. */
 .shell { position: fixed; inset: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); background: var(--bg); }
-.scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+.scroll { scrollbar-gutter: stable; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
 button, input, select, textarea { font: inherit; color: inherit; }
 
 /* page column */
@@ -334,7 +334,10 @@ details.intro[open] > summary::before { content: '▾ '; }
   .gamehead .bgrid { max-width: 520px; }
   .aside:empty::before { content: 'Mission details appear here.'; color: var(--muted); display: block; padding: 8px 0; }
   /* Army on a tablet or laptop: a plain list of units on the left, and the ones you open sit on the right. */
-  .scroll:not(.fixed) .app { max-width: 1040px; }
+  /* One page width on every tab, so the top bar never moves. Single-column pages (Library, About, the army list) keep a readable width, left-aligned under it. */
+  .scroll:not(.fixed) .app > :not(.chrome) { max-width: 780px; padding-top: 8px; }
+  .scroll:not(.fixed) .app > :not(.chrome) h2:first-child { margin-top: 0; }
+  .armysplit { padding-top: 8px; }   /* content starts the same distance under the top bar as on Search and Game */
   .armysplit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .armybar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
   .armybar .back { margin: 0; }
