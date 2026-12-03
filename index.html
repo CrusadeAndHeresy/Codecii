@@ -31,16 +31,19 @@
     </style>
   </head>
   <body>
-    <div id="splash" role="status" aria-label="Loading Codecii"><div class="stack"><span class="mark">Codecii</span><video muted playsinline autoplay loop preload="auto" width="288" height="512" aria-hidden="true"></video><img alt="" width="288" height="512" /></div></div>
+    <div id="splash" role="status" aria-label="Loading Codecii"><div class="stack"><span class="mark">Codecii</span><video muted playsinline autoplay preload="auto" width="288" height="512" aria-hidden="true"></video><img alt="" width="288" height="512" /></div></div>
     <script>
       /* Video plays off the main thread, so it keeps moving while the app boots (an animated image froze). Falls back to the WebP. */
       (function(){var st=document.querySelector('#splash .stack'),v=st.querySelector('video'),img=st.querySelector('img'),fb=false;
-        function fall(){if(fb)return;fb=true;v.style.display='none';st.className+=' fb';img.onload=function(){window.__splashT=performance.now()};img.style.display='block';img.src='/splash.webp'}
+        function done(){if(window.__splashDone)return;window.__splashDone=true;window.dispatchEvent(new Event('splashend'))}
+        function fall(){if(fb)return;fb=true;v.style.display='none';st.className+=' fb';img.onload=function(){window.__splashT=performance.now();setTimeout(done,3000)};img.style.display='block';img.src='/splash.webp'}
         var r=document.documentElement.getAttribute('data-theme');
         var light=r?r==='light':window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches;
         v.muted=true;
         v.addEventListener('playing',function(){if(!window.__splashT)window.__splashT=performance.now()});
         v.addEventListener('error',fall);
+        v.addEventListener('ended',done); /* the video ends on the clean logo: that is when the splash may fade */
+        setTimeout(done,9000);
         v.src='/splash-'+(light?'light':'dark')+'.mp4';
         var p=v.play&&v.play();if(p&&p.catch)p.catch(fall);
         setTimeout(function(){if(!window.__splashT)fall()},2500);
