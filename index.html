@@ -18,7 +18,11 @@
       #splash.out{opacity:0;pointer-events:none}
       @font-face{font-family:'CinzelSplash';font-weight:700;font-display:block;src:url(/fonts/cinzel-latin-700-normal.woff2) format('woff2')}
       #splash .stack{position:relative;--h:min(68vh,620px);height:var(--h);display:flex;justify-content:center}
-      #splash img{position:relative;z-index:2;height:100%;width:auto;max-width:92vw;object-fit:contain} /* above the word, so the smoke can drift over it */
+      #splash img,#splash video{position:relative;z-index:2;height:100%;width:auto;max-width:92vw;object-fit:contain;display:block}
+      #splash video{-webkit-mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect} /* hides any 1-level colour mismatch at the video edge */
+      #splash img{display:none} /* fallback only: the video has the word baked in, so the smoke drifts over it */
+      #splash .stack.fb .mark{display:block}
+      #splash .mark{display:none}
       #splash .mark{position:absolute;z-index:1;left:50%;top:15%;transform:translateX(-50%);margin-right:-.14em;font:700 calc(var(--h)*.07)/1 'CinzelSplash',Cinzel,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;color:#e9e6df}
       :root[data-theme=light] #splash .mark{color:#1d1d19}
       @media (prefers-color-scheme:light){:root:not([data-theme=dark]) #splash .mark{color:#1d1c19}}
@@ -27,7 +31,21 @@
     </style>
   </head>
   <body>
-    <div id="splash" role="status" aria-label="Loading Codecii"><div class="stack"><span class="mark">Codecii</span><img src="/splash.webp" alt="" width="288" height="512" onload="window.__splashT=performance.now()" /></div></div>
+    <div id="splash" role="status" aria-label="Loading Codecii"><div class="stack"><span class="mark">Codecii</span><video muted playsinline autoplay loop preload="auto" width="288" height="512" aria-hidden="true"></video><img alt="" width="288" height="512" /></div></div>
+    <script>
+      /* Video plays off the main thread, so it keeps moving while the app boots (an animated image froze). Falls back to the WebP. */
+      (function(){var st=document.querySelector('#splash .stack'),v=st.querySelector('video'),img=st.querySelector('img'),fb=false;
+        function fall(){if(fb)return;fb=true;v.style.display='none';st.className+=' fb';img.onload=function(){window.__splashT=performance.now()};img.style.display='block';img.src='/splash.webp'}
+        var r=document.documentElement.getAttribute('data-theme');
+        var light=r?r==='light':window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches;
+        v.muted=true;
+        v.addEventListener('playing',function(){if(!window.__splashT)window.__splashT=performance.now()});
+        v.addEventListener('error',fall);
+        v.src='/splash-'+(light?'light':'dark')+'.mp4';
+        var p=v.play&&v.play();if(p&&p.catch)p.catch(fall);
+        setTimeout(function(){if(!window.__splashT)fall()},2500);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
