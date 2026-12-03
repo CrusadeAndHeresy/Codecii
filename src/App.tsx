@@ -156,9 +156,9 @@ export default function App() {
       </div>
 
       {wide && onRules ? (
-        <div className="split">
+        <div className={`split${tab === 'game' && !current ? ' solo' : ''}`}>
           <div className="pane">{main}</div>
-          <div className="pane card-pane">{detail ?? <div className="empty">Pick a rule or unit to read it here.</div>}</div>
+          {!(tab === 'game' && !current) && <div className="pane card-pane">{detail ?? <div className="empty">Pick a rule or unit to read it here.</div>}</div>}
         </div>
       ) : showDetail ? detail : main}
       {!edition && tab === 'search' && <div className="empty">Import a rules file to get started.</div>}
