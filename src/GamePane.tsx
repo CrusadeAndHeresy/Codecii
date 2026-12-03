@@ -8,9 +8,9 @@ import type { EditionIndex } from './search';
 import { groupByRole, makeLookup, unitPoints, type Army } from './army';
 import { UnitCard } from './ArmyPane';
 import { QrCode, Scanner } from './Qr';
-import { booksFor, checkBooks, decodePack, encodePack, expired, mergeBooks, trimArmy, type GamePack, type ListPack } from './pack';
+import { booksFor, checkBooks, decodePack, encodePack, expired, mergeBooks, trimArmy, type GamePack } from './pack';
 import { scrollToTop } from './scroll';
-import { GAME_MINUTES, LIST_MINUTES, dropShare, getShare, isShort, putShare, replyShare, takeReply } from './shares';
+import { GAME_MINUTES, dropShare, getShare, isShort, putShare, replyShare, takeReply } from './shares';
 import MissionPicker from './MissionPicker';
 import MissionBody from './MissionBody';
 import MapSection from './MapSection';
@@ -18,8 +18,8 @@ import { useKept } from './useKept';
 import OpponentList, { armySummary } from './OpponentList';
 import { findMap, missionTree } from './missions';
 
-type View = 'home' | 'share' | 'host' | 'join';
-type Mode = '' | 'join' | 'app' | 'solo'; // how the opponent takes part: scans the game code and sends their army, a list they already shared, or this phone only
+type View = 'home' | 'host' | 'join';
+type Mode = '' | 'join' | 'solo'; // how the opponent takes part: on their own device (joins by scanning the game code), or on this device only
 // A one-phone game is never turned into a code, and may have no opponent list.
 // waiting: the host is waiting for the opponent's army. joined: this phone scanned the host's game code.
 type Game = GamePack & { solo?: boolean; shareCode?: string; waiting?: boolean; joined?: boolean };
@@ -39,7 +39,6 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   const [sources, setSources] = useState<Source[]>([]);
   const [game, setGame] = useState<Game>();
   const [mine, setMine] = useKept('game.mine', '');
-  const [theirs, setTheirs] = useKept<ListPack | undefined>('game.theirs', undefined);
   const [mode, setMode] = useKept<Mode>('game.mode', '');
   const [opponent, setOpponent] = useKept<Army | undefined>('game.opponent', undefined);
   const [mission, setMission] = useKept('game.mission', '');
@@ -89,7 +88,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   }, [waitCode, game]);
 
   const tree = useMemo(() => missionTree(index?.rules.values() ?? []), [index]);
-  const go = (v: View) => { setView(v); setMsg(''); setCode(''); setTheirs(undefined); setMode(v === 'host' ? 'join' : ''); setOpponent(undefined); scrollToTop(); };
+  const go = (v: View) => { setView(v); setMsg(''); setCode(''); setMode(v === 'host' ? 'join' : ''); setOpponent(undefined); scrollToTop(); };
 
   if (!editionId || !index) return <div className="empty">Import a rules file first.</div>;
 
@@ -104,49 +103,34 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   const guard = async (job: () => Promise<void>) => { setMsg(''); try { await job(); } catch (e) { setMsg((e as Error).message || 'Something went wrong.'); } };
   const keep = async (g: Game, hosted = false) => { await db.meta.put({ key: KEY, value: g }); setGame(g); setFresh(hosted); go('home'); };
 
-  // The guest picks an army and sends it back to the host.
-  const sendArmy = (id: string) => guard(async () => {
-    const a = armies.find((x) => x.id === id);
-    if (!a || !game?.shareCode) throw new Error('This game can’t take an army from here. Ask the host to make a new game.');
-    const mine = trimArmy(a);
-    const books = needed(a);
-    await replyShare(game.shareCode, await encodePack({ v: 1, type: 'list', editionId, books, army: mine }));
-    const g2: Game = { ...game, guest: mine, books: mergeBooks(game.books, books) };
-    await db.meta.put({ key: KEY, value: g2 });
-    setGame(g2);
-  });
-
-  const share = (id: string) => guard(async () => {
-    setMine(id); setCode('');
-    const a = armies.find((x) => x.id === id);
-    if (a) {
-      const long = await encodePack({ v: 1, type: 'list', editionId, books: needed(a), army: trimArmy(a) });
-      setCode((await putShare(long, LIST_MINUTES)) ?? long);
-    }
-  });
-  const scanned = (want: 'list' | 'game') => (text: string) => guard(async () => {
-    const short = isShort(text) ? text.trim().toUpperCase().replace(/^CDC2\./i, 'CDC2.') : undefined;
-    const p = await decodePack(short ? await getShare(short) : text);
-    if (p.type !== want) throw new Error(want === 'list' ? 'That is a game code. Scan your opponent’s list code.' : 'That is a list code. Scan the host’s game code.');
-    if (p.editionId !== editionId) throw new Error('That code is for a different game or edition. Switch edition at the top, or import it first.');
-    if (p.type === 'list') { setTheirs(p); setMode('app'); }
-    else {
-      if (expired(p)) throw new Error('That game code is more than a day old. Ask the host to make a new one.');
-      await keep({ ...p, shareCode: short, joined: true });
-    }
+  // Join: the army is already chosen. Scanning the game code fetches the game, sends the army to the host and starts the game here.
+  const join = (text: string) => guard(async () => {
+    const a = armies.find((x) => x.id === mine);
+    if (!a) throw new Error('Choose your army first.');
+    if (!isShort(text)) throw new Error('That isn’t a game code. Scan or type the host’s game code, which starts CDC2.');
+    const short = text.trim().toUpperCase().replace(/^CDC2\./i, 'CDC2.');
+    const p = await decodePack(await getShare(short));
+    if (p.type !== 'game') throw new Error('That is a list code. Scan the host’s game code.');
+    if (p.editionId !== editionId) throw new Error('That game is for a different game or edition. Switch edition at the top, or import it first.');
+    if (expired(p)) throw new Error('That game code is more than a day old. Ask the host to make a new one.');
+    const army = trimArmy(a), books = needed(a);
+    await replyShare(short, await encodePack({ v: 1, type: 'list', editionId, books, army }));
+    await keep({ ...p, guest: army, books: mergeBooks(p.books, books), shareCode: short, joined: true });
   });
   const solo = mode === 'solo';
   const inviting = mode === 'join';
-  const ready = !!mine && (solo || inviting || (mode === 'app' && !!theirs));
+  // A game can't start until its mission is locked in (unless the library has no missions at all).
+  const missionSet = tree.length === 0 || (!!mission && index.rules.has(mission));
+  const ready = !!mine && missionSet && (solo || inviting);
   const make = () => guard(async () => {
     const a = armies.find((x) => x.id === mine);
     if (!a || !ready) return;
-    const guest = solo ? opponent && trimArmy(opponent) : theirs?.army;
+    const guest = solo && opponent ? trimArmy(opponent) : undefined;
     const m = index.rules.get(mission);
     const mp = m && map ? findMap(index.rules.values(), map) : undefined;
     const g: Game = {
       v: 1, type: 'game', editionId, createdAt: Date.now(),
-      books: mergeBooks(needed(a, m?.id), mp ? booksFor(Object.keys(index.bookPages.get(mp.id) ?? {}), sources) : [], solo ? (guest ? needed(guest) : []) : (theirs?.books ?? [])),
+      books: mergeBooks(needed(a, m?.id), mp ? booksFor(Object.keys(index.bookPages.get(mp.id) ?? {}), sources) : [], guest ? needed(guest) : []),
       mission: m && { ruleId: m.id, name: m.name }, map: mp && { ruleId: mp.id, name: mp.name }, variant: m?.mission?.variants?.includes(variant) ? variant : undefined,
       host: trimArmy(a), guest, solo: solo || undefined,
     };
@@ -154,12 +138,12 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
       const code = await putShare(await encodePack(g), GAME_MINUTES);
       if (!code) throw new Error('Inviting an opponent needs a connection. Connect and try again, or choose This device.');
       g.shareCode = code; g.waiting = true;
-    } else if (!solo && guest) g.shareCode = await putShare(await encodePack({ ...g, guest } as GamePack), GAME_MINUTES);
+    }
     await keep(g, !solo);
   });
 
-  const pickArmy = (value: string, onChange: (id: string) => void) => (
-    <label className="field">Your army
+  const pickArmy = (value: string, onChange: (id: string) => void, label = 'Your army') => (
+    <label className="field">{label}
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Choose…</option>
         {armies.map((a) => <option key={a.id} value={a.id}>{armySummary(a)}</option>)}
@@ -168,14 +152,6 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   );
   const back = <button className="back" onClick={() => go('home')}>‹ Game</button>;
   const note = msg && <div className="note" role="alert">{msg}</div>;
-
-  if (view === 'share') return (
-    <div className="pad game">{top(<>{back}<h2>Share my list</h2></>)}
-      {armies.length ? pickArmy(mine, share) : <p className="muted">Read a list on the Army tab first.</p>}
-      {note}
-      {code && <><p>Show this to the host.</p><QrCode code={code} /></>}
-    </div>
-  );
 
   if (view === 'host') {
     // Side by side: armies on the left, the mission on the right, the same as once the game is running.
@@ -190,23 +166,16 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
         {!wide && missionStep}
         <h3>{wide ? 'Armies' : '2. Armies'}</h3>
         {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
-        <div className="fieldlabel">Opponent’s army</div>
+        <div className="fieldlabel">Opponent</div>
         <div className="bgrid">
-          <button className={`small-btn${mode !== 'solo' ? ' on' : ''}`} aria-pressed={mode !== 'solo'} onClick={() => { setMode(theirs ? 'app' : 'join'); setMsg(''); }}>Opponent scans QR</button>
+          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>Their own device</button>
           <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); }}>This device</button>
         </div>
-        {inviting && <p className="muted small">Make the game and show the game code. Your opponent scans it with <b>Game › Join</b>, picks their army on their own device, and it appears here.</p>}
-        {inviting && (
-          <details className="dd">
-            <summary>They already shared a list? Scan it instead</summary>
-            <div className="ddbody"><Scanner label="Scan opponent’s list" onCode={scanned('list')} /></div>
-          </details>
-        )}
-        {mode === 'app' && theirs && <div className="note">{armySummary(theirs.army)} <button className="small-btn" onClick={() => { setTheirs(undefined); setMode('join'); }}>Remove</button></div>}
-        {mode === 'app' && theirs && checkBooks(theirs.books, sources).map((w) => <div className="note" key={w}>{w}</div>)}
+        {inviting && <p className="muted small">Tap the button below and a QR code appears. Your opponent taps <b>Join</b>, picks their army and scans it. Their army then shows up here.</p>}
         {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
         {note}
-        <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : inviting ? 'Make game and show code' : 'Lock lists and make game'}</button>
+        {!missionSet && <p className="muted small">Choose a mission to begin.</p>}
+        <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : 'Make game and show code'}</button>
         {wide && right(missionStep)}
       </div>
     );
@@ -214,8 +183,12 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
 
   if (view === 'join') return (
     <div className="pad game">{top(<>{back}<h2>Join a game</h2></>)}
-      <p className="muted">Scan the host’s game code.</p>
-      <Scanner label="Scan game code" onCode={scanned('game')} />
+      <h3>{wide ? 'Your army' : '1. Your army'}</h3>
+      {armies.length ? pickArmy(armies.some((a) => a.id === mine) ? mine : '', setMine, 'Army') : <p className="muted">Read a list on the Army tab first.</p>}
+      <h3>{wide ? 'Host’s game code' : '2. Host’s game code'}</h3>
+      {armies.some((a) => a.id === mine)
+        ? <Scanner label="Scan game code to join" onCode={join} />
+        : <><p className="muted small">Choose your army first. Scanning the code sends it to the host.</p><button className="primary" disabled>Scan game code to join</button></>}
       {note}
     </div>
   );
@@ -225,26 +198,24 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
       {top(<>
         <h2>Game</h2>
         <div className="bgrid">
-          <button className="small-btn" onClick={() => go('share')}>Share my list</button>
           <button className="small-btn" onClick={() => go('host')}>Host</button>
           <button className="small-btn" onClick={() => go('join')}>Join</button>
         </div>
       </>)}
       {game
-        ? <GameView key={game.createdAt} right={right} armies={armies} onSend={sendArmy} notice={notice} msg={msg} wide={!!wide} showCode={fresh} game={game} ents={ents} sources={sources} index={index} open={open}
+        ? <GameView key={game.createdAt} right={right} notice={notice} wide={!!wide} showCode={fresh} game={game} ents={ents} sources={sources} index={index} open={open}
             onEnd={async () => { if (confirm('End this game? It is cleared from this phone and its game code stops working.')) { await dropShare(game.shareCode); await db.meta.delete(KEY); setGame(undefined); } }} />
-        : <p className="muted">One player shares their list, the other hosts. The host then shows a game code for the first player to scan. If your opponent doesn’t have Codecii, host and run it all on this device.</p>}
+        : <p className="muted">The host picks a mission and their army, then shows a game code. The other player taps Join, picks their army and scans it. Both phones then show the same game. No second device? Host and run it all on this one.</p>}
     </div>
   );
 }
 
-function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wide, armies, onSend, notice, msg }: {
-  armies: Army[]; onSend: (id: string) => void; notice: string; msg: string;
+function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wide, notice }: {
+  notice: string;
   right: (n: ReactNode) => ReactNode; wide: boolean; showCode: boolean; game: Game; ents: Map<string, Entity>; sources: Source[]; index: EditionIndex; open: (n: string) => void; onEnd: () => void;
 }) {
   const [side, setSide] = useState<'host' | 'guest'>(game.joined ? 'guest' : 'host'); // a joining player sees their own army first
   const [show, setShow] = useState(showCode);
-  const [pick, setPick] = useState('');
   const wasWaiting = useRef(!!game.waiting);
   useEffect(() => { if (wasWaiting.current && !game.waiting) setShow(false); wasWaiting.current = !!game.waiting; }, [game.waiting]); // their army arrived: the code is done with
   const [code, setCode] = useState('');
@@ -281,27 +252,10 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
       )}
     </>
   );
-  const choosing = !!game.joined && !game.guest && !game.solo;
   const status = (
     <>
       {warnings.map((w) => <div className="note" key={w}>{w}</div>)}
       {notice && <div className="note" role="alert">{notice}</div>}
-      {choosing && (
-        <section className="gamecode">
-          <h3>Your army</h3>
-          <p>Pick the army you are playing and send it to the host. They see it straight away.</p>
-          {armies.length
-            ? <label className="field">Army
-                <select value={pick} onChange={(e) => setPick(e.target.value)}>
-                  <option value="">Choose…</option>
-                  {armies.map((a) => <option key={a.id} value={a.id}>{armySummary(a)}</option>)}
-                </select>
-              </label>
-            : <p className="muted">Read a list on the Army tab first.</p>}
-          {msg && <div className="note" role="alert">{msg}</div>}
-          <button className="primary" disabled={!pick} onClick={() => onSend(pick)}>Send to host</button>
-        </section>
-      )}
       {game.waiting && <div className="note">Waiting for your opponent’s army…</div>}
       {game.solo
         ? <div className="note">Running on this device only. Pass it across when your opponent needs it.</div>
@@ -325,11 +279,11 @@ function GameView({ game, ents, sources, index, open, onEnd, showCode, right, wi
       <h3>Armies</h3>
       <div className="bgrid">
         {(['host', 'guest'] as const).map((s) => (
-          <button key={s} className={`small-btn${side === s ? ' on' : ''}`} onClick={() => setSide(s)}>{game[s] ? `${game[s].name} · ${points(game[s])} pts` : game.waiting ? 'Opponent · waiting…' : choosing ? 'You · pick an army' : 'Opponent · no list'}</button>
+          <button key={s} className={`small-btn${side === s ? ' on' : ''}`} onClick={() => setSide(s)}>{game[s] ? `${game[s].name} · ${points(game[s])} pts` : game.waiting ? 'Opponent · waiting…' : 'Opponent · no list'}</button>
         ))}
       </div>
       {wide && status}
-      {!army && !game.waiting && !choosing && <p className="muted">No list for your opponent. You still have the mission and your army.</p>}
+      {!army && !game.waiting && <p className="muted">No list for your opponent. You still have the mission and your army.</p>}
       {army && groupByRole(army.units, ents).map((g) => (
         <section key={side + g.role}>
           <h3 className="rolehead">{g.role}<span>{g.units.length} · {g.pts} pts</span></h3>
