@@ -9,19 +9,25 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/cinzel-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
     <title>Codecii</title>
     <script>try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
     <style>
       /* Splash: covers the app until it is ready, so no half-built menu or loading text shows. */
       #splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#111317;transition:opacity .35s ease}
       #splash.out{opacity:0;pointer-events:none}
-      #splash img{height:min(68vh,620px);width:auto;max-width:92vw;object-fit:contain}
+      @font-face{font-family:'CinzelSplash';font-weight:700;font-display:block;src:url(/fonts/cinzel-latin-700-normal.woff2) format('woff2')}
+      #splash .stack{position:relative;--h:min(68vh,620px);height:var(--h);display:flex;justify-content:center}
+      #splash img{position:relative;z-index:2;height:100%;width:auto;max-width:92vw;object-fit:contain} /* above the word, so the smoke can drift over it */
+      #splash .mark{position:absolute;z-index:1;left:50%;top:15%;transform:translateX(-50%);margin-right:-.14em;font:700 calc(var(--h)*.07)/1 'CinzelSplash',Cinzel,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;color:#e9e6df}
+      :root[data-theme=light] #splash .mark{color:#1d1d19}
+      @media (prefers-color-scheme:light){:root:not([data-theme=dark]) #splash .mark{color:#1d1c19}}
       @media (prefers-color-scheme:light){:root:not([data-theme=dark]) #splash{background:#f6f4ef}}
       :root[data-theme=light] #splash{background:#f6f4ef}
     </style>
   </head>
   <body>
-    <div id="splash" role="status" aria-label="Loading Codecii"><img src="/splash.webp" alt="" width="288" height="512" /></div>
+    <div id="splash" role="status" aria-label="Loading Codecii"><div class="stack"><span class="mark">Codecii</span><img src="/splash.webp" alt="" width="288" height="512" /></div></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
