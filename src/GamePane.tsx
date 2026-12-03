@@ -174,8 +174,6 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
         </div>
         <input ref={oppFile} type="file" multiple hidden accept="application/pdf,image/*,.txt,text/plain"
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void guard(async () => setOpponent(buildOpponent(await readArmyFiles(f, () => {}), editionId, ents, index, f[0].name))); }} />
-        {inviting && <p className="muted small">They tap <b>Join</b>, pick their army and scan the code you get below. Their army then appears here.</p>}
-        {solo && <p className="muted small">Upload their list, or paste it below.</p>}
         {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
         {!wide && missionStep}
         {note}
