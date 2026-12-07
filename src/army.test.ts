@@ -5,7 +5,7 @@ import { LibraryDB } from './db';
 import { planImport } from './importer';
 import { applyImport } from './store';
 import { buildEditionIndex } from './search';
-import { normalizeGear, buildArmy, canonRole, groupByRole, makeLookup, matchUnit, nameScore, parseGear, unitModels, unitPoints, SURE, type ArmyUnit } from './army';
+import { normalizeGear, buildArmy, canonRole, groupByRole, makeLookup, matchUnit, nameScore, parseGear, unitModels, unitPoints, SURE } from './army';
 import { joinOverlap, readArmyText } from './armyRead';
 import { buildCombo } from './views';
 

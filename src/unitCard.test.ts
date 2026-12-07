@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { LibraryDB } from './db';
 import { planImport } from './importer';
 import { applyImport } from './store';
-import { buildArmy, makeLookup, parseGear, type ArmyCopy, type ArmyUnit } from './army';
+import { makeLookup, parseGear, type ArmyCopy, type ArmyUnit } from './army';
 import { buildUnitCard, chooseLines } from './unitCard';
 import type { Entity } from './model';
 

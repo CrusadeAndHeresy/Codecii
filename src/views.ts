@@ -1,6 +1,6 @@
 // Unit/wargear pages and the "rules together" view.
 import type { LibraryDB } from './db';
-import type { Entity, EntityProfile, Rule, RuleRef, Source, Stat } from './model';
+import type { Entity, EntityProfile, Rule, RuleRef } from './model';
 import { ids, slug } from './normalize';
 import { resolveById, type MentionIndex, type ResolvedRule } from './store';
 
@@ -31,41 +31,6 @@ export async function getEntity(db: LibraryDB, id: string, faction?: string) {
 }
 
 export const nameFromId = (id: string) => id.split(/[:#]/).pop()!.split('~')[0].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-export interface WargearView { id: string; name: string; entity?: Entity; rules: InPlay[]; traits: InPlay[]; lines: { name?: string; stats: Stat[] }[] }
-
-// One profile line of a unit, expanded for display.
-export interface ProfileView {
-  names: string[];
-  stats: Stat[];
-  rules: InPlay[];
-  typeRules: InPlay[];
-  traits: InPlay[];
-  wargear: WargearView[];
-}
-
-// A swap as shown: profile links are indexes into profiles (-1 = not a profile line of this unit).
-export interface SwapView {
-  replaces: string;
-  for: { name: string; profileIndex: number }[];
-  choices: { name: string; points?: string; entityId?: string; profileIndex: number }[];
-}
-
-export interface OptionView { name: string; points?: string; entityId?: string; profileIndex: number }
-
-export interface EntityView {
-  entity: Entity;
-  source?: Source;
-  rules: InPlay[];           // the entry's own special rules, expanded (single-profile view)
-  typeRules: InPlay[];       // unit type + sub-types
-  traits: InPlay[];          // [Allegiance]-style traits
-  wargear: WargearView[];
-  usedBy: Entity[];          // units that carry this weapon/wargear
-  carriedFor: Record<string, string>; // carrier id → the profile line(s) that take this item
-  swaps: SwapView[];
-  options: OptionView[];
-  profiles: ProfileView[];   // empty unless the entry has several profile lines
-}
 
 async function sourcesMap(db: LibraryDB) {
   return new Map((await db.sources.toArray()).map((s) => [s.id, s]));
@@ -118,80 +83,6 @@ export function mergedLine(entity: Entity, p?: EntityProfile) {
     wargearIds: [...new Set([...entity.wargearIds.filter((id) => !wargearInProfiles.has(id)), ...p.wargearIds])],
     unitType: p.unitType ?? entity.unitType,
     subTypes: [...new Set([...entity.subTypes, ...p.subTypes])],
-  };
-}
-
-async function expandRule(db: LibraryDB, owner: Entity, sources: Map<string, Source>, ruleId: string, value?: string): Promise<InPlay> {
-  const { rule, replaced } = await pickVersion(db, ruleId, owner.faction);
-  const id = rule?.id ?? ruleId;
-  return {
-    ruleId: id, rule, name: rule?.name ?? nameFromId(ruleId), resolved: rule ? await resolveById(db, id, sources) : undefined,
-    from: [{ label: owner.name, value, entityId: owner.id }], replaced,
-  };
-}
-
-export async function loadEntityView(db: LibraryDB, entityId: string): Promise<EntityView | undefined> {
-  const entity = await db.entities.get(entityId);
-  if (!entity) return;
-  const sources = await sourcesMap(db);
-  const wargearOf = (wargearIds: string[]) => Promise.all(wargearIds.map(async (id): Promise<WargearView> => {
-    const e = await getEntity(db, id, entity.faction);
-    const rules = e ? await Promise.all(e.rules.map((r) => expandRule(db, e, sources, r.ruleId, r.value))) : [];
-    const traitRefs = e ? [...(e.traits ?? []), ...(e.profiles ?? []).flatMap((p) => p.traits ?? [])] : [];
-    const seen = new Set<string>();
-    const traits = e ? await Promise.all(traitRefs.filter((r) => { const k = `${r.ruleId}|${r.value ?? ''}`; return !seen.has(k) && !!seen.add(k); }).map((r) => expandRule(db, e, sources, r.ruleId, r.value))) : [];
-    const lines = e ? ((e.profiles ?? []).length ? e.profiles!.map((p) => ({ name: p.names.join(' / '), stats: p.stats })) : [{ stats: e.stats }]).filter((l) => l.stats.length) : [];
-    return { id: e?.id ?? id, name: e?.name ?? nameFromId(id), entity: e, rules, traits, lines };
-  }));
-  const typesOf = async (unitType: string | undefined, subTypes: string[]) => {
-    const found = await resolveTypeIds(db, entity.editionId, unitType, subTypes);
-    const items = await Promise.all(found.map((f) => expandRule(db, entity, sources, f.id)));
-    return items.map((x, i) => ({ ...x, name: x.rule?.name ?? found[i].label ?? x.name }));
-  };
-  const traitsOf = (refs: { ruleId: string; value?: string }[]) =>
-    Promise.all(refs.map((r) => expandRule(db, entity, sources, r.ruleId, r.value)));
-
-  const profiles: ProfileView[] = await Promise.all((entity.profiles ?? []).map(async (p) => {
-    const line = mergedLine(entity, p);
-    return {
-      names: p.names,
-      stats: p.stats,
-      rules: await Promise.all(line.rules.map((r) => expandRule(db, entity, sources, r.ruleId, r.value))),
-      typeRules: await typesOf(line.unitType, line.subTypes),
-      traits: await traitsOf(line.traits),
-      wargear: await wargearOf(line.wargearIds),
-    };
-  }));
-
-  const plain = entity.id.split('~')[0];
-  const usedBy = (await db.entities.where('wargearIds').anyOf([entity.id, plain]).toArray()).filter((u) => u.id !== entity.id);
-  const profileIndexOf = (name?: string) => (name ? (entity.profiles ?? []).findIndex((p) => p.names.includes(name)) : -1);
-  const swaps: SwapView[] = await Promise.all((entity.swaps ?? []).map(async (sw) => ({
-    replaces: sw.replaces,
-    for: sw.for.map((name) => ({ name, profileIndex: profileIndexOf(name) })),
-    choices: await Promise.all(sw.choices.map(async (c) => {
-      const w = c.wargearId ? await getEntity(db, c.wargearId, entity.faction) : undefined;
-      return { name: c.name, points: c.points, entityId: w?.id, profileIndex: profileIndexOf(c.profile) };
-    })),
-  })));
-  const options: OptionView[] = await Promise.all((entity.options ?? []).map(async (o) => {
-    const w = o.wargearId ? await getEntity(db, o.wargearId, entity.faction) : undefined;
-    return { name: o.name, points: o.points, entityId: w?.id, profileIndex: profileIndexOf(o.profile) };
-  }));
-  const carriedFor: Record<string, string> = {};
-  for (const u of usedBy) {
-    const lines = (u.profiles ?? [])
-      .filter((p) => p.wargearIds.some((w) => w === entity.id || w === plain))
-      .map((p) => p.names.join(' / '));
-    if (lines.length) carriedFor[u.id] = lines.join('; ');
-  }
-  return {
-    entity, source: sources.get(entity.sourceId),
-    rules: await Promise.all(entity.rules.map((r) => expandRule(db, entity, sources, r.ruleId, r.value))),
-    typeRules: await typesOf(entity.unitType, entity.subTypes),
-    traits: await traitsOf(entity.traits ?? []),
-    wargear: await wargearOf(entity.wargearIds),
-    usedBy, carriedFor, profiles, swaps, options,
   };
 }
 

@@ -23,7 +23,9 @@ export interface GearItem {
   matched?: string;          // the library item a differently worded list entry was matched to
   note?: string;
   tag?: string;              // shown when only some of the unit's profile lines / copies have it
+  choices?: ChoiceItem[];    // what the unit's swaps let this item be replaced with (unit pages)
 }
+export interface ChoiceItem { name: string; points?: string; entityId?: string; profileIndex: number }
 export interface ShownLine { index: number; label: string; stats: Stat[]; tag?: string }
 export interface UnitCardModel {
   lines: ShownLine[];
@@ -138,9 +140,9 @@ export function chooseLines(entity: Entity, copy: ArmyCopy | undefined, listName
 
 // ---------- Loading ----------
 
-type RuleCache = Map<string, RuleItem>;
+export type RuleCache = Map<string, RuleItem>;
 
-async function ruleItem(db: LibraryDB, ref: RuleRef, faction: string | undefined, cache: RuleCache, label?: string): Promise<RuleItem> {
+export async function ruleItem(db: LibraryDB, ref: RuleRef, faction: string | undefined, cache: RuleCache, label?: string): Promise<RuleItem> {
   const key = `${ref.ruleId}|${faction ?? ''}|${ref.value ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -150,18 +152,18 @@ async function ruleItem(db: LibraryDB, ref: RuleRef, faction: string | undefined
   return item;
 }
 
-async function typeItems(db: LibraryDB, editionId: string, unitType: string | undefined, subTypes: string[], faction: string | undefined, cache: RuleCache) {
+export async function typeItems(db: LibraryDB, editionId: string, unitType: string | undefined, subTypes: string[], faction: string | undefined, cache: RuleCache) {
   const found = await resolveTypeIds(db, editionId, unitType, subTypes);
   return Promise.all(found.map((f) => ruleItem(db, { ruleId: f.id }, faction, cache, f.label)));
 }
 
-async function gearFromEntity(db: LibraryDB, id: string, faction: string | undefined, cache: RuleCache, seen: Set<string>, depth = 0): Promise<GearItem> {
+export async function gearFromEntity(db: LibraryDB, id: string, faction: string | undefined, cache: RuleCache, seen: Set<string>, depth = 0): Promise<GearItem> {
   const e = await getEntity(db, id, faction);
   if (!e) return { key: id, name: nameFromId(id), lines: [], children: [], missing: true };
   const fac = e.faction ?? faction;
   const refs = (xs: RuleRef[]) => Promise.all(xs.map((r) => ruleItem(db, r, fac, cache)));
   const lineOf = async (label: string, stats: Stat[], rules: RuleRef[], traits: RuleRef[], unitType?: string, subTypes: string[] = []): Promise<GearLine> =>
-    ({ label, stats, rules: [...(await typeItems(db, e.editionId, unitType, subTypes, fac, cache)), ...(await refs(rules)), ...(await refs(traits))] });
+    ({ label, stats, rules: [...(await typeItems(db, e.editionId, unitType, subTypes, fac, cache)), ...(await refs(rules)), ...(await refs(traits)).map((t) => ({ ...t, trait: true }))] });
   const lines = e.profiles?.length
     ? await Promise.all(e.profiles.map((p: EntityProfile) => lineOf(p.names.join(' / '), p.stats, p.rules, p.traits ?? [], p.unitType, p.subTypes)))
     : [await lineOf('', e.stats, e.rules, e.traits ?? [], e.unitType, e.subTypes)];
