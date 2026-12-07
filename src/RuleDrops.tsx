@@ -6,7 +6,7 @@ import type { EditionIndex } from './search';
 import { loadRuleView, type RuleView } from './store';
 import { statText } from './importer';
 import { splitIntro } from './ruleText';
-import { sameName, type GearItem, type RuleItem } from './unitCard';
+import { sameName, type ChoiceItem, type GearItem, type RuleItem } from './unitCard';
 
 const srcLabel = (s: Source, page?: string) => `${s.title}${s.version ? ` v${s.version}` : ''}${page ? `, p.${page}` : ''}`;
 const MAX_DEPTH = 5;
@@ -167,10 +167,37 @@ export function RuleSection({ label, items, index, open, none = 'None listed for
   );
 }
 
+// Opens a profile line of the unit page and scrolls to it (used by swap links).
+export function openProfile(index: number) {
+  const el = document.getElementById(`profile-${index}`) as HTMLDetailsElement | null;
+  if (!el) return;
+  el.open = true;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// A link to a wargear entry, a profile line, or plain text when neither is in the library.
+export function ChoiceLink({ c, open }: { c: ChoiceItem; open: (nav: string) => void }) {
+  if (c.entityId) return <button className="link inline" onClick={() => open('e:' + c.entityId)}>{c.name} ›</button>;
+  if (c.profileIndex >= 0) return <button className="link inline" onClick={() => openProfile(c.profileIndex)}>{c.name} ›</button>;
+  return <span>{c.name} <span className="muted small">(not in your library yet)</span></span>;
+}
+
+export function ProfileLink({ index, name }: { index: number; name: string }) {
+  return <button className="link inline" onClick={() => openProfile(index)}>{name} ›</button>;
+}
+
+export function ChoiceList({ items, open }: { items: ChoiceItem[]; open: (nav: string) => void }) {
+  return (
+    <ul className="opts">{items.map((c, i) => (
+      <li key={i}><ChoiceLink c={c} open={open} />{c.points && <span className="muted"> {c.points} pts</span>}</li>
+    ))}</ul>
+  );
+}
+
 // A weapon or piece of wargear: its profile and its rules inside one dropdown.
 export function GearDrop({ g, index, open }: { g: GearItem } & Ctx) {
   const [opened, setOpened] = useState(false);
-  const body = g.lines.some((l) => l.stats.length || l.rules.length) || g.children.length > 0;
+  const body = g.lines.some((l) => l.stats.length || l.rules.length) || g.children.length > 0 || !!g.choices?.length;
   // Wargear that is nothing but one rule ("Nuncio-vox"): open the rule itself, not a dropdown inside the dropdown.
   const allRules = g.lines.flatMap((l) => l.rules);
   const solo = !g.rule && allRules.length === 1 && g.lines.every((l) => l.stats.length === 0) && g.children.length === 0 && !allRules[0].missing ? allRules[0] : undefined;
@@ -198,6 +225,12 @@ export function GearDrop({ g, index, open }: { g: GearItem } & Ctx) {
           <div className="dgroup">
             <div className="dlabel">Also carries</div>
             {g.children.map((c) => <GearDrop key={c.key} g={c} index={index} open={open} />)}
+          </div>
+        )}
+        {!!g.choices?.length && (
+          <div className="dgroup">
+            <div className="dlabel">Options</div>
+            <ChoiceList items={g.choices} open={open} />
           </div>
         )}
         {!g.rule && !g.missing && !g.note && !body && <p className="muted small">The library has no profile or rules for this item.</p>}

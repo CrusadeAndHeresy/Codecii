@@ -5,7 +5,8 @@ import { csvToImport, planImport } from './importer';
 import { applyImport, eraseAll, loadRuleView, removeSource, removeSystem, setSectionTier } from './store';
 import { buildEditionIndex, type EditionIndex } from './search';
 import { demoImports } from './fixtures';
-import { buildCombo, loadEntityView } from './views';
+import { buildCombo } from './views';
+import { loadEntityPage } from './entityPage';
 
 const db = new LibraryDB('test');
 let idx: EditionIndex;
@@ -85,12 +86,12 @@ describe('units and wargear', () => {
     expect(idx.search('breach', 10, ['weapon']).map((x) => x.name)).toEqual(['Breaching Axe']);
   });
   it('unit page expands rules, types, wargear (faction-aware)', async () => {
-    const v = (await loadEntityView(db, `${E2}#warden-breachers~iron-wardens`))!;
+    const v = (await loadEntityPage(db, `${E2}#warden-breachers~iron-wardens`))!;
     expect(v.entity.stats.find((s) => s.label === 'Sv')?.value).toBe('3+');
-    expect(v.rules.find((r) => r.name === 'Fearless')?.rule?.faction).toBe('Iron Wardens');
-    expect(v.typeRules.map((r) => r.name)).toEqual(['Infantry', 'Heavy Sub-Type']);
-    expect(v.wargear.map((w) => [w.name, !!w.entity])).toEqual([['Breaching Axe', true], ['Bolt Pistol', true]]);
-    const axe = (await loadEntityView(db, `${E2}#breaching-axe~iron-wardens`))!;
+    expect(v.profiles[0].rules.find((r) => r.name === 'Fearless')?.faction).toBe('Iron Wardens');
+    expect(v.profiles[0].types.map((r) => r.name)).toEqual(['Infantry', 'Heavy Sub-Type']);
+    expect(v.profiles[0].wargear.map((w) => [w.name, !w.missing])).toEqual([['Breaching Axe', true], ['Bolt Pistol', true]]);
+    const axe = (await loadEntityPage(db, `${E2}#breaching-axe~iron-wardens`))!;
     expect(axe.usedBy.map((u) => u.name).sort()).toEqual(['Warden Breachers', 'Warden Castellan']);
   });
   it('Infantry rule card lists units of that type', async () => {
@@ -153,13 +154,13 @@ describe('Journal Tactica: Zone Mortalis import (next to the core rulebook)', ()
     const sf = (await loadRuleView(zdb, `${E}:zone-mortalis-strike-force`, ix.mentions))!;
     expect(sf.current!.text).toContain("[Transcriber's note - not rulebook text:");
     // units: stats, rules from core, weapon links, type links
-    const ub = (await loadEntityView(zdb, `${E}#veteran-breacher-squad~legiones-astartes`))!;
+    const ub = (await loadEntityPage(zdb, `${E}#veteran-breacher-squad~legiones-astartes`))!;
     expect(ub.entity.stats.find((x) => x.label === 'INV')!.value).toBe('5+');
-    expect(ub.rules.map((r) => r.name)).toContain('Vanguard');
-    expect(ub.wargear.map((w) => w.name)).toContain('Boarding shield');
-    const cx = (await loadEntityView(zdb, `${E}#castellax-infernus-maniple~mechanicum`))!;
-    expect(cx.rules.find((r) => r.name === 'Bulky')!.from[0].value).toBe('4');
-    expect(cx.wargear[0].entity!.stats.find((x) => x.label === 'RS')!.value).toBe('6');
+    expect(ub.profiles[0].rules.map((r) => r.name)).toContain('Vanguard');
+    expect(ub.profiles[0].wargear.map((w) => w.name)).toContain('Boarding shield');
+    const cx = (await loadEntityPage(zdb, `${E}#castellax-infernus-maniple~mechanicum`))!;
+    expect(cx.profiles[0].rules.find((r) => r.name === 'Bulky')!.value).toBe('4');
+    expect(cx.profiles[0].wargear[0].lines[0].stats.find((x) => x.label === 'RS')!.value).toBe('6');
     // book filter: what's in each book, with pages, and nothing leaks across
     const bk = ix.books;
     expect(bk.map((b) => [b.title.slice(0, 12), b.rules, b.entities])).toEqual([['Age of Darkn', 414, 0], ['Journal Tact', 77, 10]]);
@@ -243,8 +244,8 @@ describe('Horus Heresy 3.0 core rulebook import', () => {
     await applyImport(hdb, planImport({ format: 'rules-library/v1', system: { name: 'Horus Heresy' }, edition: { name: '3.0' },
       source: { title: 'Test Units', kind: 'user', published: '2025-08-01' },
       entities: [{ name: 'Test Terminators', type: 'unit', unitType: 'Infantry', subTypes: ['Heavy'], rules: ['Deep Strike'] }] }));
-    const ev = (await loadEntityView(hdb, 'horus-heresy@3-0#test-terminators'))!;
-    expect(ev.typeRules.map((r) => r.name)).toEqual(['Infantry', 'Heavy Sub-Type']);
+    const ev = (await loadEntityPage(hdb, 'horus-heresy@3-0#test-terminators'))!;
+    expect(ev.profiles[0].types.map((r) => r.name)).toEqual(['Infantry', 'Heavy Sub-Type']);
   });
 });
 
@@ -399,17 +400,17 @@ describe('Mounted Legion Champion (two profile lines)', () => {
       expect(plan.errors).toEqual([]);
       await applyImport(udb, plan);
     }
-    const v = await loadEntityView(udb, 'horus-heresy@3-0#mounted-legion-champion');
+    const v = await loadEntityPage(udb, 'horus-heresy@3-0#mounted-legion-champion');
     expect(v).toBeDefined();
     expect(v!.profiles.map((p) => p.names[0])).toEqual(['Outrider Legion Champion', 'Legion Champion on Scimitar Jetbike']);
     expect(v!.profiles[0].rules.map((r) => r.name)).toContain('Outflank');
-    expect(v!.profiles[1].rules.map((r) => r.from[0].value)).toContain('3');
-    expect(v!.profiles[0].typeRules.length).toBeGreaterThan(0);
+    expect(v!.profiles[1].rules.map((r) => r.value)).toContain('3');
+    expect(v!.profiles[0].types.length).toBeGreaterThan(0);
     expect(v!.profiles[0].wargear.map((w) => w.name)).toContain('Twin bolter');
     expect(v!.profiles[1].wargear.map((w) => w.name)).toContain('Heavy bolter');
-    expect(v!.wargear.every((w) => w.entity)).toBe(true);
+    expect(v!.profiles.every((p) => p.wargear.every((w) => !w.missing))).toBe(true);
     // Heavy bolter is only taken by the jetbike line
-    const hb = await loadEntityView(udb, 'horus-heresy@3-0#heavy-bolter');
+    const hb = await loadEntityPage(udb, 'horus-heresy@3-0#heavy-bolter');
     expect(hb!.carriedFor['horus-heresy@3-0#mounted-legion-champion']).toBe('Legion Champion on Scimitar Jetbike');
     // Swaps: the Heavy bolter swap applies only to the jetbike line; the model swap links to the jetbike profile
     const sw = v!.swaps;
@@ -434,11 +435,11 @@ describe('Legacies 1.1 part 1 (Dark Angels slice)', () => {
       expect(plan.errors).toEqual([]);
       await applyImport(pdb, plan);
     }
-    const pr = await loadEntityView(pdb, 'horus-heresy@3-0#plasma-repeater');
+    const pr = await loadEntityPage(pdb, 'horus-heresy@3-0#plasma-repeater');
     expect(pr!.profiles.map((p) => p.names[0])).toEqual(['Sustained fire', 'Maximal fire']);
-    const fw = await loadEntityView(pdb, 'horus-heresy@3-0#firewing-enigmatii');
+    const fw = await loadEntityPage(pdb, 'horus-heresy@3-0#firewing-enigmatii');
     expect(fw!.entity.points).toBe('90');
     expect(fw!.options[0].name).toBe('Enigmatus missile launcher');
-    expect(fw!.wargear.map((w) => w.name)).toContain('Calibanite charge-blade');
+    expect(fw!.profiles[0].wargear.map((w) => w.name)).toContain('Calibanite charge-blade');
   });
 });
