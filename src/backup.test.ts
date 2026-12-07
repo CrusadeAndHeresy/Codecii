@@ -41,7 +41,7 @@ describe('items printed by two books', () => {
     const b = sources.find((s) => s.title === 'Book B')!;
     const a = sources.find((s) => s.title === 'Book A')!;
     expect(e.sourceId).toBe(b.id);
-    expect(e.alsoSourceIds).toEqual([a.id]);
+    expect(e.variants!.map((v) => v.sourceId)).toEqual([a.id]); // printed differently, so kept as a variant
     await removeSource(d, b.id);
     const left = await d.entities.toArray();
     expect(left).toHaveLength(1);
@@ -57,7 +57,7 @@ describe('items printed by two books', () => {
     const a = (await d.sources.toArray()).find((s) => s.title === 'Book A')!;
     await removeSource(d, a.id);
     const [e] = await d.entities.toArray();
-    expect(e.alsoSourceIds).toEqual([]);
+    expect(e.variants).toBeUndefined();
     expect(await d.entities.count()).toBe(1);
   });
 });

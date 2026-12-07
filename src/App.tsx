@@ -110,7 +110,8 @@ export default function App() {
         <SearchPane index={index} editionId={editionId} version={version} onOpen={openFresh} selected={current} openCats={openCats} setOpenCats={setOpenCats}
           bookId={bookId} books={hasBooks ? index!.books : []} setBook={(b) => { setBookPick(b); setOpenCats([]); setStack([]); }} />
       )}
-      {tab === 'library' && <LibraryPane onChange={bump} version={version} onDone={(edId) => { setEditionId(edId); bump(); }} onErased={() => { setTray([]); setStack([]); bump(); }} />}
+      {tab === 'library' && <LibraryPane onChange={bump} version={version} onDone={(edId) => { setEditionId(edId); bump(); }} onErased={() => { setTray([]); setStack([]); bump(); }}
+        onOpen={(edId, n) => { setEditionId(edId); setTab('search'); openFresh(n); }} />}
       {tab === 'about' && <AboutPane onErased={() => { setTray([]); setStack([]); bump(); }} />}
     </>
   );

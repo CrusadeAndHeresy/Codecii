@@ -59,6 +59,22 @@ export function EntityCard({ entityId, index, nav }: { entityId: string; index: 
       </div>
       {!v.multi && <StatLine stats={e.stats} />}
       {v.source && <div className="source">{srcLabel(v.source, e.page)}</div>}
+      {v.differs.length > 0 && (
+        <details className="dd">
+          <summary>Printed differently in {v.differs.length} other book{v.differs.length > 1 ? 's' : ''}</summary>
+          <div className="ddbody">
+            <p className="small-text">Showing {v.source?.title ?? 'the newest book'}, the most recent release. The other versions:</p>
+            {v.differs.map((d, i) => (
+              <div key={i} className="dgroup">
+                <div className="dlabel">{d.source ? srcLabel(d.source, d.page) : 'Another book'}</div>
+                {d.profiles?.length
+                  ? d.profiles.map((p, k) => <div key={k}><div className="small-text">{p.names.join(' / ')}</div><StatLine stats={p.stats} /></div>)
+                  : <StatLine stats={d.stats} />}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
 
       {v.multi
         ? v.profiles.map((p, i) => (

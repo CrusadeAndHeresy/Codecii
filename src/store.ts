@@ -1,4 +1,6 @@
 import type { LibraryDB } from './db';
+import { sortSourcesNewestFirst } from './sourceOrder';
+import { combineReadings, readingsOf } from './entityMerge';
 import type { Amendment, Entity, Printing, Rule, Source } from './model';
 import type { ImportPlan } from './importer';
 
@@ -15,7 +17,7 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
     await db.sources.put(plan.source);
     await db.printings.where('sourceId').equals(plan.source.id).delete();
     await db.amendments.where('sourceId').equals(plan.source.id).delete();
-    await db.entities.where('sourceId').equals(plan.source.id).delete();
+    await dropReadings(db, plan.source.editionId, plan.source.id);
     await db.images.where('sourceId').equals(plan.source.id).delete();
     if (plan.images.length) await db.images.bulkPut(plan.images);
 
@@ -41,13 +43,13 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
     }
     await db.printings.bulkPut(plan.printings);
     await db.amendments.bulkPut(plan.amendments);
-    // A unit or weapon two books both print keeps one record (the last import's text) and remembers the other books, so
-    // removing one book does not delete an item another book still has.
+    // A unit or weapon two books both print keeps one record: the newest book's version. Books that print it the same are
+    // remembered as also printing it; books that print it differently are kept as variants (see entityMerge).
+    const sources = new Map((await db.sources.toArray()).map((x) => [x.id, x]));
     const shared = [];
     for (const e of plan.entities) {
       const old = await db.entities.get(e.id);
-      const also = old ? uniq([old.sourceId, ...(old.alsoSourceIds ?? [])]).filter((id) => id !== e.sourceId) : [];
-      shared.push(also.length ? { ...e, alsoSourceIds: also } : e);
+      shared.push(old ? combineReadings([e, ...readingsOf(old)], sources) ?? e : e);
     }
     await db.entities.bulkPut(shared);
     await db.editLog.add({
@@ -73,10 +75,7 @@ export interface ResolvedRule {
 
 const textOf = (p: Printing) => p.fullText ?? p.summary ?? '';
 
-export function sortSourcesNewestFirst(a: Source, b: Source) {
-  if (a.published !== b.published) return a.published < b.published ? 1 : -1;
-  return (parseFloat(b.version ?? '0') || 0) - (parseFloat(a.version ?? '0') || 0);
-}
+export { sortSourcesNewestFirst };
 
 export function resolveRule(rule: Rule, printings: Printing[], amendments: Amendment[], sources: Map<string, Source>, book?: string): ResolvedRule {
   const readings = printings
@@ -245,21 +244,33 @@ async function withCarriers(db: LibraryDB, direct: { entity: Entity; value?: str
   return out;
 }
 
+// Takes one book out of every unit/wargear entry it is part of. An entry another book still prints stays, with the
+// newest remaining book's version; an entry nobody else prints is deleted.
+async function dropReadings(db: LibraryDB, editionId: string, sourceId: string) {
+  const sources = new Map((await db.sources.toArray()).map((x) => [x.id, x]));
+  for (const e of await db.entities.where('editionId').equals(editionId).toArray()) {
+    if (e.sourceId !== sourceId && !e.alsoSourceIds?.includes(sourceId) && !e.variants?.some((v) => v.sourceId === sourceId)) continue;
+    const left = combineReadings(readingsOf(e).filter((r) => r.sourceId !== sourceId), sources);
+    if (left) await db.entities.put(left); else await db.entities.delete(e.id);
+  }
+}
+
+// Units and wargear that books print differently, for the Library's review list.
+export async function listPrintedDifferently(db: LibraryDB, editionId: string) {
+  const sources = new Map((await db.sources.toArray()).map((x) => [x.id, x]));
+  return (await db.entities.where('editionId').equals(editionId).toArray())
+    .filter((e) => e.variants?.length)
+    .map((e) => ({ id: e.id, name: e.name, type: e.type, shown: sources.get(e.sourceId)?.title ?? '', others: e.variants!.map((v) => sources.get(v.sourceId)?.title ?? '') }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 // Removes one book. Rules that no longer have a printing anywhere are removed with it.
 export async function removeSource(db: LibraryDB, sourceId: string) {
   await db.transaction('rw', [db.sources, db.rules, db.printings, db.amendments, db.entities, db.images, db.editLog], async () => {
     const src = await db.sources.get(sourceId);
-    if (src) {
-      // Items another book also prints stay (credited to that book); this book is dropped from the others' lists.
-      for (const e of await db.entities.where('editionId').equals(src.editionId).toArray()) {
-        const also = e.alsoSourceIds ?? [];
-        if (e.sourceId === sourceId && also.length) await db.entities.put({ ...e, sourceId: also[0], alsoSourceIds: also.slice(1) });
-        else if (also.includes(sourceId)) await db.entities.put({ ...e, alsoSourceIds: also.filter((id) => id !== sourceId) });
-      }
-    }
+    if (src) await dropReadings(db, src.editionId, sourceId);
     await db.printings.where('sourceId').equals(sourceId).delete();
     await db.amendments.where('sourceId').equals(sourceId).delete();
-    await db.entities.where('sourceId').equals(sourceId).delete();
     await db.images.where('sourceId').equals(sourceId).delete();
     await db.sources.delete(sourceId);
     if (src) {

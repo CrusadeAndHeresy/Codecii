@@ -3,7 +3,7 @@ import { db } from './db';
 import type { Edition, GameSystem, Source } from './model';
 import { csvToImport, FORMAT, planImport, type ImportFile, type ImportPlan } from './importer';
 import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bundle';
-import { applyImport, removeSource, removeSystem } from './store';
+import { applyImport, listPrintedDifferently, removeSource, removeSystem } from './store';
 import { keepStorage } from './backup';
 import { srcLabel } from './common';
 
@@ -137,16 +137,18 @@ function useImport(onDone: (editionId: string) => void) {
   return { chooser, review };
 }
 
-export function LibraryPane({ onChange, version, onDone, onErased }: { onChange: () => void; version: number; onDone: (editionId: string) => void; onErased: () => void }) {
+export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { onChange: () => void; version: number; onDone: (editionId: string) => void; onErased: () => void; onOpen: (editionId: string, nav: string) => void }) {
   const imp = useImport(onDone);
   const [data, setData] = useState<{ systems: GameSystem[]; editions: Edition[]; sources: Source[]; counts: Map<string, number> }>();
   const [confirm, setConfirm] = useState<string>();
+  const [flags, setFlags] = useState<Record<string, Awaited<ReturnType<typeof listPrintedDifferently>>>>({});
   useEffect(() => {
     (async () => {
       const [systems, editions, sources, printings, entities] = await Promise.all([db.systems.toArray(), db.editions.toArray(), db.sources.toArray(), db.printings.toArray(), db.entities.toArray()]);
       const counts = new Map<string, number>();
       [...printings, ...entities].forEach((p) => counts.set(p.sourceId, (counts.get(p.sourceId) ?? 0) + 1));
       setData({ systems, editions, sources, counts });
+      setFlags(Object.fromEntries(await Promise.all(editions.map(async (e) => [e.id, await listPrintedDifferently(db, e.id)] as const))));
     })();
   }, [version]);
   if (!data) return null;
@@ -175,6 +177,20 @@ export function LibraryPane({ onChange, version, onDone, onErased }: { onChange:
                   {confirmRow(`src:${s.id}`, 'Remove', async () => { await removeSource(db, s.id); onChange(); })}
                 </li>
               ))}</ul>
+              {!!flags[ed.id]?.length && (
+                <details className="dd">
+                  <summary>{flags[ed.id].length} unit{flags[ed.id].length > 1 ? 's' : ''} / wargear printed differently in different books</summary>
+                  <div className="ddbody">
+                    <p className="small-text">The newest book’s version is shown. Tap one to compare and decide whether the data needs correcting.</p>
+                    <ul className="plain">{flags[ed.id].map((f) => (
+                      <li key={f.id} className="src-row">
+                        <button className="link inline" onClick={() => onOpen(ed.id, 'e:' + f.id)}>{f.name} ›</button>
+                        <span className="muted small">{f.shown} vs {f.others.join(', ')}</span>
+                      </li>
+                    ))}</ul>
+                  </div>
+                </details>
+              )}
             </div>
           ))}
         </section>

@@ -158,7 +158,8 @@ export interface Entity {
   id: string;            // "<editionId>#<slug>[~faction]": stable, so other entries can link to it
   editionId: string;
   sourceId: string;
-  alsoSourceIds?: string[]; // other books that print the same item (this record holds the last import's text)
+  alsoSourceIds?: string[]; // other books that print the same item, identically (this record holds the newest book's text)
+  variants?: Omit<Entity, 'variants' | 'alsoSourceIds'>[]; // other books that print it differently; kept so the difference can be reviewed
   name: string;
   aliases?: string[];    // other names this entry goes by, e.g. "lightning claws" for the pair
   type: 'unit' | 'wargear' | 'weapon' | 'other';
