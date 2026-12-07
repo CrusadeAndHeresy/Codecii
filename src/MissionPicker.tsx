@@ -21,7 +21,7 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
     const id = chosen?.id ?? '';
     if (forMission === id) return;
     setFor(id); onVariant(chosen?.variants?.[0] ?? '');
-  });
+  }, [chosen?.id, forMission]); // eslint-disable-line react-hooks/exhaustive-deps
   const [archetype, setArchetype] = useKept('pick.archetype', '');
 
   const pickType = (name: string) => { setTypeName(name); setArchetype(''); setTicked(new Set()); onChange(''); };

@@ -21,8 +21,9 @@ export type { Access, Role };
 export const myRole = () => seen.get() as Role | null;
 
 const TIMEOUT = Symbol('timeout');
+// A device that has been let in before only waits a moment for the server (bad venue Wi-Fi), then opens from what it knows.
 const within = <T,>(p: PromiseLike<T>) =>
-  Promise.race([p, new Promise<typeof TIMEOUT>((resolve) => setTimeout(() => resolve(TIMEOUT), 5000))]);
+  Promise.race([p, new Promise<typeof TIMEOUT>((resolve) => setTimeout(() => resolve(TIMEOUT), seen.get() ? 1500 : 5000))]);
 
 // What the app should do on load, or just after a code is accepted.
 export async function checkAccess(): Promise<Access> {

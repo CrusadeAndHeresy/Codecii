@@ -65,7 +65,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
     });
 
   const entityDocs: Doc[] = entities.map((e) => ({
-    id: 'e:' + e.id, kind: e.type as HitKind, name: e.name, aliases: '', faction: e.faction ?? '', tier: '', pg: { [e.sourceId]: e.page ?? '' }, cur: e.sourceId,
+    id: 'e:' + e.id, kind: e.type as HitKind, name: e.name, aliases: (e.aliases ?? []).join(' '), faction: e.faction ?? '', tier: '', pg: { [e.sourceId]: e.page ?? '' }, cur: e.sourceId,
     tags: [e.unitType, ...e.subTypes, ...e.keywords, e.role].filter(Boolean).join(' '),
     category: [e.unitType ? `${e.unitType}${e.subTypes.length ? ` (${e.subTypes.join(', ')})` : ''}` : e.type].join(''),
     text: e.stats.map((s) => `${s.label} ${s.value}`).join(' · '),

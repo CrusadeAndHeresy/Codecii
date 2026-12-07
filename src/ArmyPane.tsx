@@ -130,6 +130,7 @@ function ArmyPage({ wide, army, ents, index, open, edit, setEdit, onBack, onSave
   if (wide) {
     return (
       <div className="armysplit pad">
+        <datalist id="legion-names">{LEGIONS.map((l) => <option key={l} value={l} />)}</datalist>
         <div className="armybar">
           <button className="back" onClick={onBack}>‹ Armies</button>
           <div className="armytitle">
@@ -182,6 +183,7 @@ function ArmyPage({ wide, army, ents, index, open, edit, setEdit, onBack, onSave
 
   return (
     <div className="pad">
+      <datalist id="legion-names">{LEGIONS.map((l) => <option key={l} value={l} />)}</datalist>
       <button className="back" onClick={onBack}>‹ Armies</button>
       <h2>{army.name}</h2>
       <div className="muted">
@@ -239,7 +241,6 @@ export function UnitCard({ readOnly, onClose, unit, entity, look, index, open, e
 
   return (
     <article className="card ucard">
-      <datalist id="legion-names">{LEGIONS.map((l) => <option key={l} value={l} />)}</datalist>
       <div className="uhead">
         <div className="uline">
           <button className="uname" disabled={!entity} onClick={() => entity && open('e:' + entity.id)}>{name}{entity && <span className="rb-go">›</span>}</button>
