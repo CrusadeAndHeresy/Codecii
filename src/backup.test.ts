@@ -61,3 +61,14 @@ describe('items printed by two books', () => {
     expect(await d.entities.count()).toBe(1);
   });
 });
+
+describe('edit log', () => {
+  it('keeps only the latest entries', async () => {
+    const { pruneLog } = await import('./store');
+    const d = new LibraryDB('log-prune');
+    for (let i = 0; i < 12; i++) await d.editLog.add({ at: i, recordType: 'rule', recordId: `r${i}`, action: 'status' });
+    await pruneLog(d, 5);
+    const left = await d.editLog.toArray();
+    expect(left.map((l) => l.at)).toEqual([7, 8, 9, 10, 11]);
+  });
+});

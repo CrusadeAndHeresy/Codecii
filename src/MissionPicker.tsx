@@ -111,7 +111,7 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
                       {chosen.variants.map((v, i) => <option key={v} value={v}>{v}{i === 0 ? ' (default)' : ''}</option>)}
                     </select>
                   </label>
-                  {random && <div className="row-btns"><button className="small-btn wide" onClick={() => onVariant(pickOne(chosen.variants!)!)}>Roll Escalation or Hammerblow</button></div>}
+                  {random && <div className="row-btns"><button className="small-btn wide" onClick={() => onVariant(pickOne(chosen.variants!)!)}>Roll {chosen.variants!.join(' or ')}</button></div>}
                 </>
               )}
               <h3>Maps</h3>

@@ -44,7 +44,7 @@ export function Scanner({ label, onCode }: { label: string; onCode: (code: strin
       if (!live) return;
       const v = video.current;
       if (v && v.videoWidth) {
-        const k = Math.min(1, 1000 / v.videoWidth);
+        const k = Math.min(1, 720 / v.videoWidth); // a short game code reads fine at this size, and it is far less work per scan
         canvas.width = v.videoWidth * k; canvas.height = v.videoHeight * k;
         const g = canvas.getContext('2d', { willReadFrequently: true })!;
         g.drawImage(v, 0, 0, canvas.width, canvas.height);

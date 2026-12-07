@@ -4,7 +4,7 @@ import type { Edition, Entity, GameSystem, LibImage, Rule, Source, Tier } from '
 import { buildEditionIndex, type EditionIndex, type Hit, type HitKind, type Scope } from './search';
 import { csvToImport, FORMAT, planImport, statText, type ImportFile, type ImportPlan } from './importer';
 import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bundle';
-import { applyImport, eraseAll, loadRuleView, preferPrinting, removeSource, removeSystem, setSectionTier, setStatus, type RuleView } from './store';
+import { applyImport, eraseAll, loadRuleView, preferPrinting, removeSource, pruneLog, removeSystem, setSectionTier, setStatus, type RuleView } from './store';
 import { buildCombo, loadEntityView, type Combo, type EntityView, type InPlay, type ProfileView, type SwapView, type TrayRef, type WargearView } from './views';
 import type { ReactNode } from 'react';
 import { myRole, signOut } from './auth';
@@ -55,7 +55,7 @@ export default function App() {
     return () => mq.removeEventListener('change', on);
   }, []);
   useEffect(() => { pref.set('tray', JSON.stringify(tray)); }, [tray]);
-  useEffect(() => { keepStorage(); }, []);
+  useEffect(() => { keepStorage(); void pruneLog(db); }, []);
   useEffect(() => { pref.set('book', bookPick ?? ''); }, [bookPick]);
 
   useEffect(() => {
