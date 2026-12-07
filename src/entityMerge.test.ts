@@ -60,4 +60,15 @@ describe('the same unit or wargear in several books', () => {
     expect(e.variants).toHaveLength(1);
     expect(val(e.variants![0], 'S')).toBe('4');
   });
+
+  it('does not flag a book that only lays the entry out differently (one profile line vs plain stats)', async () => {
+    const d = new LibraryDB('merge-layout');
+    await applyImport(d, planImport(book('Old', '2025-01-01', { S: 4 })));
+    const asProfile = book('New', '2026-01-01', {});
+    asProfile.entities = [{ name: 'Bolter', type: 'weapon', page: 12, profiles: [{ names: ['Bolter'], stats: { S: 4 }, rules: [], subTypes: [], wargear: [] }] }] as never;
+    await applyImport(d, planImport(asProfile));
+    const e = await get(d);
+    expect(e.variants).toBeUndefined();
+    expect(e.alsoSourceIds).toHaveLength(1);
+  });
 });
