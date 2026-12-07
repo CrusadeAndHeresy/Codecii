@@ -1,27 +1,26 @@
 import MiniSearch from 'minisearch';
 import type { LibraryDB } from './db';
-import type { Rule, SourceKind, Tier } from './model';
+import type { Rule, SourceKind } from './model';
 import { normName, parseRuleRef } from './normalize';
 import { buildMentionIndex, resolveRule, type MentionIndex } from './store';
 
 export type HitKind = 'rule' | 'unit' | 'weapon' | 'wargear' | 'other';
 // Narrows rule hits by their category: cats = only these; notCats = all except these.
 export interface Scope { cats?: string[]; notCats?: string[] }
-export interface Hit { id: string; ref: string; kind: HitKind; name: string; category: string; faction?: string; tier?: Tier; score: number; snippet: string; page?: string; book?: string }
+export interface Hit { id: string; ref: string; kind: HitKind; name: string; category: string; faction?: string; score: number; snippet: string; page?: string; book?: string }
 export interface Book { id: string; title: string; version?: string; kind: SourceKind; rules: number; entities: number }
 
-interface Doc { id: string; kind: HitKind; name: string; aliases: string; tags: string; category: string; text: string; faction: string; tier: string;
+interface Doc { id: string; kind: HitKind; name: string; aliases: string; tags: string; category: string; text: string; faction: string;
   pg: Record<string, string>; cur: string } // pg: book id → page, for every book that prints (or amends) this entry; cur: the book of the current reading
 
 export interface EditionIndex {
-  search: (q: string, limit?: number, kinds?: HitKind[], tier?: Tier, bookId?: string, scope?: Scope) => Hit[];
-  list: (bookId: string, kinds?: HitKind[], tier?: Tier, scope?: Scope) => Hit[]; // everything from one book, in page order
+  search: (q: string, limit?: number, kinds?: HitKind[], bookId?: string, scope?: Scope) => Hit[];
+  list: (bookId: string, kinds?: HitKind[], scope?: Scope) => Hit[]; // everything from one book, in page order
   books: Book[];
   bookPages: Map<string, Record<string, string>>; // rule or unit id → book id → page
   mentions: MentionIndex;
   rules: Map<string, Rule>;
   categories: string[];
-  tiers: Map<string, Tier>;   // rule id → Core or Expanded
   pages: Map<string, string>; // rule id → page of current printing (book order)
   count: number;
   entityCount: number;
@@ -59,13 +58,13 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
       [...(aBy.get(r.id) ?? []), ...(alsoBy.get(r.id) ?? [])].forEach((a) => { if (!(a.sourceId in pg)) pg[a.sourceId] = a.page ?? ''; });
       return {
         id: 'r:' + r.id, kind: 'rule' as HitKind, name: r.name, aliases: r.aliases.join(' '), tags: r.tags.join(' '), category: r.category,
-        faction: r.faction ?? '', tier: res.tier, pg, cur: res.current?.source.id ?? '',
+        faction: r.faction ?? '', pg, cur: res.current?.source.id ?? '',
         text: [res.current?.printing.summary, res.current?.text].filter(Boolean).join(' '),
       };
     });
 
   const entityDocs: Doc[] = entities.map((e) => ({
-    id: 'e:' + e.id, kind: e.type as HitKind, name: e.name, aliases: (e.aliases ?? []).join(' '), faction: e.faction ?? '', tier: '', pg: { [e.sourceId]: e.page ?? '' }, cur: e.sourceId,
+    id: 'e:' + e.id, kind: e.type as HitKind, name: e.name, aliases: (e.aliases ?? []).join(' '), faction: e.faction ?? '', pg: { [e.sourceId]: e.page ?? '' }, cur: e.sourceId,
     tags: [e.unitType, ...e.subTypes, ...e.keywords, e.role].filter(Boolean).join(' '),
     category: [e.unitType ? `${e.unitType}${e.subTypes.length ? ` (${e.subTypes.join(', ')})` : ''}` : e.type].join(''),
     text: e.stats.map((s) => `${s.label} ${s.value}`).join(' · '),
@@ -73,7 +72,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
 
   const ms = new MiniSearch<Doc>({
     fields: ['name', 'aliases', 'tags', 'category', 'text', 'faction'],
-    storeFields: ['kind', 'name', 'category', 'faction', 'tier', 'text', 'pg', 'cur'],
+    storeFields: ['kind', 'name', 'category', 'faction', 'text', 'pg', 'cur'],
     searchOptions: {
       boost: { name: 4, aliases: 4, tags: 1.5, category: 1, faction: 1, text: 0.4 },
       prefix: true,
@@ -87,10 +86,10 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
   const aliasNorm = new Map<string, string>();
   rules.forEach((r) => r.aliases.forEach((a) => aliasNorm.set(normName(a), 'r:' + r.id)));
 
-  const mkFilter = (kinds?: HitKind[], tier?: Tier, bookId?: string, scope?: Scope) =>
-    kinds?.length || tier || bookId || scope?.cats?.length || scope?.notCats?.length
-      ? ((r: { kind: HitKind; tier?: string; category?: string; pg?: Record<string, string> }) =>
-        (!kinds?.length || kinds.includes(r.kind)) && (!tier || r.tier === tier) && (!bookId || bookId in (r.pg ?? {}))
+  const mkFilter = (kinds?: HitKind[], bookId?: string, scope?: Scope) =>
+    kinds?.length || bookId || scope?.cats?.length || scope?.notCats?.length
+      ? ((r: { kind: HitKind; category?: string; pg?: Record<string, string> }) =>
+        (!kinds?.length || kinds.includes(r.kind)) && (!bookId || bookId in (r.pg ?? {}))
         && (!scope?.cats?.length || scope.cats.includes(r.category ?? ''))
         && (!scope?.notCats?.length || !scope.notCats.includes(r.category ?? ''))) as never
       : undefined;
@@ -98,16 +97,16 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
     const sid: string = bookId ?? r.cur;
     return {
       ref: r.id as string, id: (r.id as string).slice(2), kind: r.kind as HitKind, name: r.name, category: r.category, faction: r.faction || undefined,
-      tier: (r.tier || undefined) as Tier | undefined, score, snippet: snippet(r.text as string, terms),
+      score, snippet: snippet(r.text as string, terms),
       page: r.pg?.[sid] || undefined, book: srcMap.get(sid)?.title,
     };
   };
   const pageNo = (h: Hit) => parseFloat(h.page ?? '') || 9999;
 
-  const search = (q: string, limit = 30, kinds?: HitKind[], tier?: Tier, bookId?: string, scope?: Scope): Hit[] => {
+  const search = (q: string, limit = 30, kinds?: HitKind[], bookId?: string, scope?: Scope): Hit[] => {
     const query = parseRuleRef(q).name.trim(); // "rending (4+)" searches "rending"
     if (!query) return [];
-    const filter = mkFilter(kinds, tier, bookId, scope);
+    const filter = mkFilter(kinds, bookId, scope);
     let res = ms.search(query, { filter });
     if (!res.length) res = ms.search(query, { combineWith: 'OR', filter });
     const exact = byNorm.get(normName(query)) ?? aliasNorm.get(normName(query));
@@ -116,8 +115,8 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
     return hits.sort((a, b) => b.score - a.score).slice(0, limit);
   };
 
-  const list = (bookId: string, kinds?: HitKind[], tier?: Tier, scope?: Scope): Hit[] =>
-    ms.search(MiniSearch.wildcard, { filter: mkFilter(kinds, tier, bookId, scope) }).map((r) => toHit(r, [], bookId, 0))
+  const list = (bookId: string, kinds?: HitKind[], scope?: Scope): Hit[] =>
+    ms.search(MiniSearch.wildcard, { filter: mkFilter(kinds, bookId, scope) }).map((r) => toHit(r, [], bookId, 0))
       .sort((a, b) => pageNo(a) - pageNo(b) || a.name.localeCompare(b.name));
 
   const bookPages = new Map<string, Record<string, string>>([...docs, ...entityDocs].map((d) => [d.id.slice(2), d.pg]));
@@ -133,7 +132,6 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
     entityCount: entities.length,
     rules: new Map(rules.map((r) => [r.id, r])),
     pages,
-    tiers: new Map(docs.filter((d) => d.kind === 'rule').map((d) => [d.id.slice(2), d.tier as Tier])),
     categories: [...new Set(docs.map((d) => d.category))].sort(),
     count: docs.length,
   };

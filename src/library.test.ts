@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { LibraryDB } from './db';
 import { csvToImport, planImport } from './importer';
-import { applyImport, eraseAll, loadRuleView, removeSource, removeSystem, setSectionTier } from './store';
+import { applyImport, eraseAll, loadRuleView, removeSource, removeSystem } from './store';
 import { buildEditionIndex, type EditionIndex } from './search';
 import { demoImports } from './fixtures';
 import { buildCombo } from './views';
@@ -140,9 +140,6 @@ describe('Journal Tactica: Zone Mortalis import (next to the core rulebook)', ()
     expect(ix.search('crushed')[0].name).toBe('Crushed');
     expect(ix.search('teleport strike')[0].name).toBe('Teleport Strike');
     expect(ix.search('sector dom')[0].name).toBe('Sector Domination');
-    // everything in this book is Expanded, and the core rulebook is untouched
-    expect(ix.search('doorways')[0].tier).toBe('expanded');
-    expect(ix.search('wound table')[0].tier).toBe('core');
     // rules link across books: Doorway (X) mentions the core Bulky rule; the core Reserves rule is unchanged
     const door = (await loadRuleView(zdb, `${E}:doorway`, ix.mentions))!;
     expect(door.current!.text).toContain('Bulky (X)');
@@ -170,12 +167,12 @@ describe('Journal Tactica: Zone Mortalis import (next to the core rulebook)', ()
     expect(zmList.every((h) => h.page)).toBe(true);
     expect(zmList.map((h) => parseFloat(h.page!))).toEqual([...zmList.map((h) => parseFloat(h.page!))].sort((a, b) => a - b));
     expect(ix.list(coreId).length).toBe(414);
-    const inZm = ix.search('door', 40, undefined, undefined, zmId);
+    const inZm = ix.search('door', 40, undefined, zmId);
     expect(inZm.length).toBeGreaterThan(0);
     expect(inZm.every((h) => zmId in (ix.bookPages.get(h.id) ?? {}))).toBe(true);
-    expect(ix.search('cover', 40, undefined, undefined, zmId).some((h) => h.name === 'Cover Tests')).toBe(false); // that rule is printed in the core book only
-    expect(ix.search('cover', 40, undefined, undefined, coreId).some((h) => h.name === 'Cover Tests')).toBe(true);
-    expect(ix.search('door', 40, ['unit'], undefined, zmId)).toEqual([]);
+    expect(ix.search('cover', 40, undefined, zmId).some((h) => h.name === 'Cover Tests')).toBe(false); // that rule is printed in the core book only
+    expect(ix.search('cover', 40, undefined, coreId).some((h) => h.name === 'Cover Tests')).toBe(true);
+    expect(ix.search('door', 40, ['unit'], zmId)).toEqual([]);
     expect(ix.list(zmId, ['unit']).length).toBe(5);
     // re-importing the same book replaces it rather than doubling it
     await applyImport(zdb, planImport(JSON.parse(fs.readFileSync(zmPath, 'utf8'))));
@@ -229,17 +226,7 @@ describe('Horus Heresy 3.0 core rulebook import', () => {
     expect(ix.search('perils')[0].name).toBe('Perils of the Warp');
     expect(ix.search('biomancy').map((h) => h.name)).toContain('Biomancy');
     expect(ix.search('matched play')[0].name).toBe('Matched Play');
-    // Core vs Expanded: set by the import, filterable, and your own choice survives a re-import
-    expect(ix.search('rending')[0].tier).toBe('expanded');
-    expect(ix.search('wound table')[0].tier).toBe('core');
-    expect(ix.search('rending', 30, undefined, 'core').map((h) => h.name)).not.toContain('Rending');
-    expect(ix.search('rending', 30, undefined, 'expanded')[0].name).toBe('Rending');
-    await setSectionTier(hdb, 'horus-heresy@3-0', 'Core Special Rules', 'core');
     await applyImport(hdb, planImport(JSON.parse(fs.readFileSync(path, 'utf8'))));
-    const ix2 = await buildEditionIndex(hdb, 'horus-heresy@3-0');
-    expect(ix2.search('rending')[0].tier).toBe('core');
-    // choosing Core for one section must not touch the others (Terrain stays Expanded)
-    expect(ix2.search('open terrain')[0].tier).toBe('expanded');
     // units with sub-types link to the right rules
     await applyImport(hdb, planImport({ format: 'rules-library/v1', system: { name: 'Horus Heresy' }, edition: { name: '3.0' },
       source: { title: 'Test Units', kind: 'user', published: '2025-08-01' },
@@ -304,20 +291,20 @@ describe('book filter', () => {
     expect(faq).toEqual(expect.arrayContaining(['Rending', 'Resilient', 'Ambush', 'Deep Deployment', 'Charging']));
     expect(idx.books.find((b) => b.title === 'Demo FAQ')!.entities).toBe(0);
   });
-  it('filters search by book, and still combines with kind and tier', async () => {
+  it('filters search by book, and still combines with kind', async () => {
     const army = idx.books.find((b) => b.title === 'Iron Wardens Army Book')!.id;
     const all = idx.search('fleet', 20);
-    const inArmy = idx.search('fleet', 20, undefined, undefined, army);
+    const inArmy = idx.search('fleet', 20, undefined, army);
     expect(inArmy.length).toBeGreaterThan(0);
     expect(inArmy.length).toBeLessThanOrEqual(all.length);
     expect(inArmy.every((h) => h.book === 'Iron Wardens Army Book')).toBe(true);
-    expect(idx.search('fleet', 20, ['unit'], undefined, army)).toEqual([]);
-    expect(idx.search('breachers', 20, ['unit'], undefined, army)[0].name).toBe('Warden Breachers');
-    expect(idx.search('rending', 20, undefined, undefined, army).some((h) => h.name === 'Rending')).toBe(false); // printed in the rulebook, not the army book
+    expect(idx.search('fleet', 20, ['unit'], army)).toEqual([]);
+    expect(idx.search('breachers', 20, ['unit'], army)[0].name).toBe('Warden Breachers');
+    expect(idx.search('rending', 20, undefined, army).some((h) => h.name === 'Rending')).toBe(false); // printed in the rulebook, not the army book
   });
   it('shows the page from the picked book, and the current book when none is picked', async () => {
     const [core, army] = [idx.books[0], idx.books[1]];
-    const fleetHit = (b?: string) => idx.search('fleet', 20, ['rule'], undefined, b).find((h) => h.name === 'Fleet' && !h.faction)!;
+    const fleetHit = (b?: string) => idx.search('fleet', 20, ['rule'], b).find((h) => h.name === 'Fleet' && !h.faction)!;
     expect(fleetHit(army.id).page).toBe('88');
     expect(fleetHit().book).toBeTruthy();
     expect(core.rules).toBeGreaterThan(0);

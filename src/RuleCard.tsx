@@ -32,7 +32,6 @@ export function RuleCard({ ruleId, index, nav, onChange }: { ruleId: string; ind
       {nav.back && <button className="back" onClick={nav.back}>‹ Back</button>}
       <h1>{paramName(rule)}</h1>
       <div className="badges">
-        <span className={`badge ${v.tier === 'expanded' ? 'exp' : 'core'}`}>{v.tier === 'expanded' ? 'Expanded' : 'Core'}</span>
         <span className="badge">{rule.category}</span>
         {rule.section && <span className="badge">{rule.section}</span>}
         {rule.phase && <span className="badge">{rule.phase}</span>}

@@ -2,7 +2,7 @@
 // One file = one source (a book, a PDF download, an FAQ). Re-importing the same source replaces
 // only that source's printings/amendments/entities; other books and other editions are never touched.
 import type {
-  Tier, Amendment, AmendmentType, Edition, Entity, GameSystem, ImageKind, LibImage, Printing, Rule, RuleParam, Source, SourceKind, VerifyStatus,
+  Amendment, AmendmentType, Edition, Entity, GameSystem, ImageKind, LibImage, Printing, Rule, RuleParam, Source, SourceKind, VerifyStatus,
 } from './model';
 import { hashText, ids, normName, parseRuleRef } from './normalize';
 import { replacedIds } from './bundle';
@@ -31,7 +31,7 @@ export interface ImportImage {
   data: string;               // base64, no data-URL prefix
 }
 export interface ImportRule {
-  name: string; aliases?: string[]; category: string; parameters?: RuleParam[]; phase?: string; section?: string; tier?: Tier;
+  name: string; aliases?: string[]; category: string; parameters?: RuleParam[]; phase?: string; section?: string; tier?: string; // tier is ignored: older files carry it
   summary?: string; fullText?: string; page?: string | number; tags?: string[]; related?: string[]; images?: string[];
   faction?: string; overrides?: string;
   mission?: { gameType: string; path?: string[]; maps?: string[]; mapDefault?: string; variants?: string[] };
@@ -156,7 +156,6 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
     });
     if (/\([^)]*\)\s*$/.test(r.name) && !(r.parameters?.length))
       warn(`${at}.name`, 'Looks parameterised but has no parameters listed.');
-    if (r.tier !== undefined && r.tier !== 'core' && r.tier !== 'expanded') err(`${at}.tier`, 'Must be "core" or "expanded".');
     if (r.overrides && !r.faction) err(`${at}.overrides`, 'A faction override needs "faction".');
     if (r.confidence !== undefined && (r.confidence < 0 || r.confidence > 1)) err(`${at}.confidence`, 'Must be 0–1.');
     if (!str(pageStr(r.page))) warn(`${at}.page`, 'No page reference.');
@@ -178,7 +177,6 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
     rules.push({
       id, editionId, name: r.name.replace(/\s*\([^)]*\)\s*$/, '').trim(), normName: normName(r.name),
       aliases: r.aliases ?? [], category: r.category, parameters: r.parameters ?? [], phase: r.phase, section: r.section,
-      tier: r.tier, tierBy: r.tier ? 'import' : undefined,
       tags: r.tags ?? [], relatedRuleIds: (r.related ?? []).map((n) => ruleIdFor(parseRuleRef(n).name)),
       faction: r.faction, overridesRuleId: r.overrides ? ruleIdFor(r.overrides) : undefined,
       supersedes: prev ? ids.rule(ids.edition(systemId, prev.edition), prev.name) : undefined,

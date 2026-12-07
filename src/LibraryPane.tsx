@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { db } from './db';
-import type { Edition, GameSystem, Source, Tier } from './model';
+import type { Edition, GameSystem, Source } from './model';
 import { csvToImport, FORMAT, planImport, type ImportFile, type ImportPlan } from './importer';
 import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bundle';
-import { applyImport, removeSource, removeSystem, setSectionTier } from './store';
+import { applyImport, removeSource, removeSystem } from './store';
 import { keepStorage } from './backup';
 import { srcLabel } from './common';
 
@@ -169,7 +169,6 @@ export function LibraryPane({ onChange, version, onDone, onErased }: { onChange:
           {confirm === `sys:${sys.id}` && <p className="muted small">Deletes {sys.name} and every book in it from this device.</p>}
           {data.editions.filter((e) => e.systemId === sys.id).map((ed) => (
             <div key={ed.id} className="edition"><div className="muted">Edition {ed.name}</div>
-              <TierEditor editionId={ed.id} version={version} onChange={onChange} />
               <ul className="plain">{data.sources.filter((s) => s.editionId === ed.id).sort((a, b) => a.published.localeCompare(b.published)).map((s) => (
                 <li key={s.id} className="src-row">
                   <span className="src-text"><span>{srcLabel(s)}</span><span className="muted small">{s.kind}{s.isCore ? ' · core' : ''} · {s.published} · {data.counts.get(s.id) ?? 0} entries</span></span>
@@ -181,41 +180,6 @@ export function LibraryPane({ onChange, version, onDone, onErased }: { onChange:
         </section>
       ))}
       {data.systems.length > 0 && <div className="import-top">{imp.chooser()}</div>}
-    </div>
-  );
-}
-
-function TierEditor({ editionId, version, onChange }: { editionId: string; version: number; onChange: () => void }) {
-  const [rows, setRows] = useState<{ section: string; n: number; core: number }[]>([]);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    (async () => {
-      const [rules, printings, sources] = await Promise.all([
-        db.rules.where('editionId').equals(editionId).toArray(), db.printings.toArray(), db.sources.where('editionId').equals(editionId).toArray(),
-      ]);
-      const coreSrc = new Set(sources.filter((s) => s.isCore).map((s) => s.id));
-      const printed = new Set(printings.filter((p) => coreSrc.has(p.sourceId)).map((p) => p.ruleId));
-      const by = new Map<string, { section: string; n: number; core: number }>();
-      rules.filter((r) => r.section).forEach((r) => {
-        const row = by.get(r.section!) ?? { section: r.section!, n: 0, core: 0 };
-        row.n++; if ((r.tier ?? (printed.has(r.id) ? 'core' : 'expanded')) === 'core') row.core++;
-        by.set(r.section!, row);
-      });
-      setRows([...by.values()].sort((a, b) => a.section.localeCompare(b.section)));
-    })();
-  }, [editionId, version]);
-  if (!rows.length) return null;
-  const set = async (section: string, tier: Tier) => { await setSectionTier(db, editionId, section, tier); onChange(); };
-  return (
-    <div className="tiers">
-      <button className="small-btn" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Set'} Core / Expanded by section</button>
-      {open && <ul className="plain">{rows.map((r) => (
-        <li key={r.section} className="src-row">
-          <span>{r.section} <span className="muted small">{r.n} · {r.core === r.n ? 'Core' : r.core === 0 ? 'Expanded' : `${r.core} Core / ${r.n - r.core} Expanded`}</span></span>
-          <span><button className={`small-btn ${r.core === r.n ? 'on' : ''}`} onClick={() => set(r.section, 'core')}>Core</button>
-            <button className={`small-btn ${r.core === 0 ? 'on' : ''}`} onClick={() => set(r.section, 'expanded')}>Expanded</button></span>
-        </li>
-      ))}</ul>}
     </div>
   );
 }

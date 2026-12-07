@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type EditionIndex, type Hit, type HitKind, type Scope } from './search';
 import { db } from './db';
-import type { Entity, Rule, Tier } from './model';
+import type { Entity, Rule } from './model';
 import { KIND_LABEL, ListRow, pref, type Nav } from './common';
 import { RuleDrop as InlineRule } from './RuleDrops';
 
@@ -23,14 +23,13 @@ export function SearchPane({ index, editionId, version, bookId, books, setBook, 
 }) {
   const [q, setQ] = useState(() => pref.get('q') ?? '');
   const [filter, setFilter] = useState(0);
-  const tier: Tier | undefined = undefined; // tier filter removed from the search bar (2026-11-16)
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { pref.set('q', q); }, [q]);
   const searching = q.trim().length >= 2;
   const hits = useMemo(() => {
     if (!index || !searching) return [];
-    return index.search(q, 40, KIND_FILTERS[filter].kinds, tier, bookId, KIND_FILTERS[filter].scope);
-  }, [index, q, filter, tier, bookId, searching]);
+    return index.search(q, 40, KIND_FILTERS[filter].kinds, bookId, KIND_FILTERS[filter].scope);
+  }, [index, q, filter, bookId, searching]);
   const bookTitle = index?.books.find((b) => b.id === bookId)?.title;
   return (
     <div>
