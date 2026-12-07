@@ -4,7 +4,7 @@
 :root {
   color-scheme: dark;
   --bg: #111317; --panel: #1a1d23; --line: #2b2f37; --text: #e9e6df; --muted: #9a9ea8;
-  --gold: #d8b25a; --core: #3f7d5a; --exp: #4a5f8f; --warn: #4a3a16; --warn-line: #a3802f; --err: #4a1f1f; --err-line: #c0504d;
+  --gold: #d8b25a; --exp: #4a5f8f; --warn: #4a3a16; --warn-line: #a3802f; --err: #4a1f1f; --err-line: #c0504d;
   --gutter: 16px; --tabs-h: 60px;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 16px; line-height: 1.4;
@@ -73,8 +73,6 @@ h1 { font-size: 1.5rem; margin: .5rem 0 .6rem; }
 
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .badge { font-size: .8rem; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-.badge.core { background: var(--core); color: #fff; border-color: transparent; }
-.badge.exp { background: var(--exp); color: #fff; border-color: transparent; }
 .badge.faction { color: var(--gold); border-color: var(--gold); margin-left: 8px; font-weight: 500; }
 .ruletext { white-space: pre-wrap; font-size: 1.05rem; line-height: 1.5; margin: 12px 0 8px; }
 .summary { color: var(--muted); font-style: italic; white-space: pre-line; margin: 0 0 8px; }
@@ -139,9 +137,6 @@ code { font-size: .85rem; color: var(--gold); }
 .chip.static { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 12px; }
 .link-plain { background: none; border: 0; font-weight: 600; padding: 0; min-height: 40px; }
 .x { background: none; border: 0; font-size: 1.4rem; color: var(--muted); width: 36px; min-height: 40px; }
-.tiers { margin: 6px 0 10px; }
-.tiers .src-row { flex-direction: column; align-items: flex-start; gap: 6px; }
-.tiers .small-btn { margin: 0 6px 0 0; }
 
 /* floating "Rules together" bar sits 8px above the tabs */
 .traybar { position: absolute; left: var(--gutter); right: var(--gutter); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 7; display: flex; align-items: center; gap: 8px;

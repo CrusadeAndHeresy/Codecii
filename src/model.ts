@@ -27,7 +27,7 @@ export interface Source {
   editionId: string;
   title: string;
   kind: SourceKind;
-  isCore: boolean;       // this source is the core rulebook (the default tier for its rules)
+  isCore: boolean;       // this source is the core rulebook (listed first, preferred when printings disagree)
   version?: string;      // "1.1" for versioned downloads/FAQs
   published: ISODate;    // drives "latest version" ordering
   updatedAt: number;
@@ -39,7 +39,6 @@ export interface RuleParam {
   note?: string;
 }
 
-export type Tier = 'core' | 'expanded';
 
 export interface MissionTag {
   gameType: string;
@@ -60,8 +59,6 @@ export interface Rule {
   parameters: RuleParam[];
   phase?: string;
   section?: string;      // for core rules read in book order, e.g. "Assault Phase > Charging"
-  tier?: Tier;           // Core (base game) or Expanded (extra rules, in this book or others). Unset = from the source's isCore flag
-  tierBy?: 'import' | 'user'; // a tier you set yourself is kept when a book is re-imported
   tags: string[];
   relatedRuleIds: string[];
   faction?: string;      // set for faction-specific versions

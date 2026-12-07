@@ -1,5 +1,5 @@
 import type { LibraryDB } from './db';
-import type { Amendment, Entity, Printing, Rule, Source, Tier } from './model';
+import type { Amendment, Entity, Printing, Rule, Source } from './model';
 import type { ImportPlan } from './importer';
 
 const uniq = <T,>(a: T[]) => [...new Set(a)];
@@ -29,7 +29,6 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
             relatedRuleIds: uniq([...old.relatedRuleIds, ...r.relatedRuleIds]),
             parameters: r.parameters.length ? r.parameters : old.parameters,
             phase: r.phase ?? old.phase,
-            ...(old.tierBy === 'user' || !r.tier ? {} : { tier: r.tier, tierBy: 'import' as const }),
             category: r.category || old.category,
             section: r.section ?? old.section,
             supersedes: r.supersedes ?? old.supersedes,
@@ -63,7 +62,6 @@ export interface Reading { printing: Printing; source: Source; text: string }
 
 export interface ResolvedRule {
   rule: Rule;
-  tier: Tier;                        // Core or Expanded (the rule's own tier, else from its source)
   current?: Reading;                 // what to play with
   applied: { a: Amendment; source: Source }[];
   failed: { a: Amendment; source: Source }[]; // couldn't be applied automatically: shown in full
@@ -99,7 +97,7 @@ export function resolveRule(rule: Rule, printings: Printing[], amendments: Amend
     ?? readings.find((r) => r.printing.fullText && r.printing.status !== 'unverified')
     ?? readings.find((r) => r.printing.fullText) ?? readings[0];
   const out: ResolvedRule = {
-    rule, tier: rule.tier ?? (readings.some((r) => r.source.isCore) ? 'core' : 'expanded'), applied: [], failed: [], earlier: [], clarifications: [],
+    rule, applied: [], failed: [], earlier: [], clarifications: [],
     otherReadings: [], samePrintings: [],
   };
   if (!base) return out;
@@ -246,17 +244,6 @@ async function withCarriers(db: LibraryDB, direct: { entity: Entity; value?: str
   }
   return out;
 }
-
-// You decide which sections are Core and which are Expanded. Applies to every rule in that section
-// of the edition and survives re-imports (tierBy = 'user').
-export async function setSectionTier(db: LibraryDB, editionId: string, section: string, tier: Tier) {
-  await db.transaction('rw', [db.rules, db.editLog], async () => {
-    const rs = (await db.rules.where('editionId').equals(editionId).toArray()).filter((r) => (r.section ?? 'Other') === section);
-    await db.rules.bulkPut(rs.map((r) => ({ ...r, tier, tierBy: 'user' as const, updatedAt: Date.now() })));
-    await db.editLog.add({ at: Date.now(), recordType: 'section', recordId: `${editionId}#${section}`, action: 'set-tier', after: { tier, rules: rs.length } });
-  });
-}
-
 
 // Removes one book. Rules that no longer have a printing anywhere are removed with it.
 export async function removeSource(db: LibraryDB, sourceId: string) {
