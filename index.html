@@ -45,7 +45,7 @@
         v.addEventListener('ended',done); /* the video ends on the clean logo: that is when the splash may fade */
         setTimeout(done,9000);
         v.src='/splash-'+(light?'light':'dark')+'.mp4';
-        var p=v.play&&v.play();if(p&&p.catch)p.catch(fall);
+        if(navigator.onLine===false){fall()}else{var p=v.play&&v.play();if(p&&p.catch)p.catch(fall)}
         setTimeout(function(){if(!window.__splashT)fall()},2500);
       })();
     </script>

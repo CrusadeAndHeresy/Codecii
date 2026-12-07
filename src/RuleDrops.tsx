@@ -137,10 +137,11 @@ function TraitBody({ item, index, open }: { item: RuleItem } & Ctx) {
       const general = await db.rules.get(item.ruleId.split(':')[0] + ':traits');
       const re = new RegExp(`\\b${item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
       const ids = new Set<string>();
-      for (const p of await db.printings.toArray()) {
-        if (ids.size >= 6) break;
+      // Only this edition's rules: a rule from another game or edition is not a reading of this trait.
+      const mine = await db.rules.where('editionId').equals(item.ruleId.split(':')[0]).primaryKeys();
+      await db.printings.where('ruleId').anyOf(mine).until(() => ids.size >= 6).each((p) => {
         if (p.ruleId !== general?.id && re.test(p.fullText ?? p.summary ?? '')) ids.add(p.ruleId);
-      }
+      });
       const named = (await db.rules.bulkGet([...ids])).filter((r): r is Rule => !!r);
       if (live) setRules([...(general ? [general] : []), ...named]);
     })();

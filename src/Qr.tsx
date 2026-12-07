@@ -75,7 +75,7 @@ export function Scanner({ label, onCode }: { label: string; onCode: (code: strin
       <details className="dd">
         <summary>Paste a code instead</summary>
         <div className="ddbody">
-          <textarea rows={3} style={{ width: '100%' }} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="CDC2.… or CDC1.…" />
+          <textarea rows={3} style={{ width: '100%' }} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="CDC2.…" />
           <button className="small-btn" disabled={!typed.trim()} onClick={() => { onCode(typed); setTyped(''); }}>Use code</button>
         </div>
       </details>

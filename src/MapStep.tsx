@@ -18,7 +18,7 @@ export default function MapStep({ mission, random, value, onChange, index, open 
   useEffect(() => {
     if (forMission === mission.id) return;
     setFor(mission.id); setOther(false); onChange(auto());
-  });
+  }, [mission.id, forMission]); // eslint-disable-line react-hooks/exhaustive-deps
   const entry = value ? findMap(index.rules.values(), value) : undefined;
   const roll = () => onChange(pickOne(faces)!);
   const picking = names.length > 1 && (!mission.mapDefault || other);
