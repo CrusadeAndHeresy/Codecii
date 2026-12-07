@@ -31,6 +31,7 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
             phase: r.phase ?? old.phase,
             ...(old.tierBy === 'user' || !r.tier ? {} : { tier: r.tier, tierBy: 'import' as const }),
             category: r.category || old.category,
+            section: r.section ?? old.section,
             supersedes: r.supersedes ?? old.supersedes,
             mission: r.mission ?? old.mission,
             overridesRuleId: r.overridesRuleId ?? old.overridesRuleId,
@@ -41,7 +42,15 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
     }
     await db.printings.bulkPut(plan.printings);
     await db.amendments.bulkPut(plan.amendments);
-    await db.entities.bulkPut(plan.entities);
+    // A unit or weapon two books both print keeps one record (the last import's text) and remembers the other books, so
+    // removing one book does not delete an item another book still has.
+    const shared = [];
+    for (const e of plan.entities) {
+      const old = await db.entities.get(e.id);
+      const also = old ? uniq([old.sourceId, ...(old.alsoSourceIds ?? [])]).filter((id) => id !== e.sourceId) : [];
+      shared.push(also.length ? { ...e, alsoSourceIds: also } : e);
+    }
+    await db.entities.bulkPut(shared);
     await db.editLog.add({
       at: Date.now(), recordType: 'source', recordId: plan.source.id, action: replacing ? 'reimport' : 'import',
       after: { rules: plan.rules.length, amendments: plan.amendments.length, entities: plan.entities.length },
@@ -238,6 +247,14 @@ export async function setSectionTier(db: LibraryDB, editionId: string, section: 
 export async function removeSource(db: LibraryDB, sourceId: string) {
   await db.transaction('rw', [db.sources, db.rules, db.printings, db.amendments, db.entities, db.images, db.editLog], async () => {
     const src = await db.sources.get(sourceId);
+    if (src) {
+      // Items another book also prints stay (credited to that book); this book is dropped from the others' lists.
+      for (const e of await db.entities.where('editionId').equals(src.editionId).toArray()) {
+        const also = e.alsoSourceIds ?? [];
+        if (e.sourceId === sourceId && also.length) await db.entities.put({ ...e, sourceId: also[0], alsoSourceIds: also.slice(1) });
+        else if (also.includes(sourceId)) await db.entities.put({ ...e, alsoSourceIds: also.filter((id) => id !== sourceId) });
+      }
+    }
     await db.printings.where('sourceId').equals(sourceId).delete();
     await db.amendments.where('sourceId').equals(sourceId).delete();
     await db.entities.where('sourceId').equals(sourceId).delete();
