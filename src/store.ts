@@ -314,3 +314,9 @@ export async function eraseAll(db: LibraryDB) {
     for (const t of [db.systems, db.editions, db.sources, db.rules, db.printings, db.amendments, db.entities, db.images, db.editLog, db.meta, db.armies]) await t.clear();
   });
 }
+
+// The edit log is a record for me, not something the app reads back: keep the latest few hundred entries.
+export async function pruneLog(db: LibraryDB, keep = 500) {
+  const n = await db.editLog.count();
+  if (n > keep) await db.editLog.orderBy('seq').limit(n - keep).delete();
+}
