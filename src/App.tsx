@@ -15,6 +15,7 @@ import GamePane from './GamePane';
 import { RuleDrop as InlineRule, RuleText } from './RuleDrops';
 import { scrollToTop, rememberScroll, restoreScroll } from './scroll';
 import { hideSplash } from './splash';
+import { downloadText, keepStorage, makeBackup, restoreBackup } from './backup';
 
 type Tab = 'army' | 'game' | 'search' | 'library' | 'about';
 // Navigation: "r:<ruleId>", "e:<entityId>", "c:tray" (rules together from the tray), "c:<TrayRef>" (one item's rules together)
@@ -54,6 +55,7 @@ export default function App() {
     return () => mq.removeEventListener('change', on);
   }, []);
   useEffect(() => { pref.set('tray', JSON.stringify(tray)); }, [tray]);
+  useEffect(() => { keepStorage(); }, []);
   useEffect(() => { pref.set('book', bookPick ?? ''); }, [bookPick]);
 
   useEffect(() => {
@@ -820,9 +822,14 @@ function useImport(onDone: (editionId: string) => void) {
         editionId = s.plan!.edition.id;
         count++;
       }
-    } finally {
+    } catch (e) {
       setBusy(false);
+      setResult(`Import stopped after ${count} book${count === 1 ? '' : 's'}: ${(e as Error).message || 'something went wrong.'} Nothing from the failed book was kept.`);
+      if (editionId) onDone(editionId);
+      return;
     }
+    setBusy(false);
+    keepStorage();
     setResult(`Imported ${count} book${count === 1 ? '' : 's'}.`);
     setStaged([]);
     if (editionId) onDone(editionId);
@@ -948,6 +955,7 @@ function AboutPane({ onErased }: { onErased: () => void }) {
         <h3>Account</h3>
         <button className="small-btn" onClick={() => { void signOut(); }}>Sign out</button>
       </section>
+      <BackupSection />
       <section className="plan">
         <h3>Erase everything</h3>
         <p className="muted small">Removes every game, book, rule and unit stored on this device. Your rules files are not touched, so you can import them again.</p>
@@ -956,6 +964,29 @@ function AboutPane({ onErased }: { onErased: () => void }) {
           : <button className="small-btn" onClick={() => setConfirm(true)}>Erase everything on this device</button>}
       </section>
     </div>
+  );
+}
+
+// Everything on this device in one file, and putting it back. Keep a copy somewhere safe (Files, iCloud, email to yourself).
+function BackupSection() {
+  const [msg, setMsg] = useState('');
+  return (
+    <section>
+      <h3>Back up</h3>
+      <p className="muted small">Saves every book, rule, unit and saved army on this device as one file. If this device ever loses its data, restore it here.</p>
+      <div className="row-btns">
+        <button className="small-btn" onClick={async () => { downloadText(`codecii-backup-${new Date().toLocaleDateString('en-CA')}.json`, JSON.stringify(await makeBackup(db))); setMsg('Backup saved. Keep the file somewhere safe.'); }}>Save a backup</button>
+        <label className="file-btn">Restore a backup
+          <input type="file" accept=".json,application/json" onChange={async (e) => {
+            const f = e.target.files?.[0]; e.target.value = '';
+            if (!f) return;
+            try { const c = await restoreBackup(db, await f.text()); keepStorage(); setMsg(`Restored ${c.rules} rules, ${c.entities} units and gear, ${c.armies} armies. Reopen the app to see them everywhere.`); }
+            catch (err) { setMsg((err as Error).message || 'Could not restore that file.'); }
+          }} />
+        </label>
+      </div>
+      {msg && <div className="note">{msg}</div>}
+    </section>
   );
 }
 

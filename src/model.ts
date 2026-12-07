@@ -161,6 +161,7 @@ export interface Entity {
   id: string;            // "<editionId>#<slug>[~faction]": stable, so other entries can link to it
   editionId: string;
   sourceId: string;
+  alsoSourceIds?: string[]; // other books that print the same item (this record holds the last import's text)
   name: string;
   aliases?: string[];    // other names this entry goes by, e.g. "lightning claws" for the pair
   type: 'unit' | 'wargear' | 'weapon' | 'other';
