@@ -46,7 +46,6 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   const [mission, setMission] = useKept('game.mission', '');
   const [map, setMap] = useKept('game.map', '');
   const [variant, setVariant] = useKept('game.variant', '');
-  const [code, setCode] = useState('');
   const [msg, setMsg] = useState('');
   const [fresh, setFresh] = useState(false); // just hosted: put the game code up straight away
 
@@ -90,7 +89,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   }, [waitCode, game]);
 
   const tree = useMemo(() => missionTree(index?.rules.values() ?? []), [index]);
-  const go = (v: View) => { setView(v); setMsg(''); setCode(''); setMode(v === 'host' ? 'join' : ''); setOpponent(undefined); scrollToTop(); };
+  const go = (v: View) => { setView(v); setMsg(''); setMode(v === 'host' ? 'join' : ''); setOpponent(undefined); scrollToTop(); };
 
   if (!editionId || !index) return <div className="empty">Import a rules file first.</div>;
 

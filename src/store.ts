@@ -174,10 +174,25 @@ export function buildMentionIndex(rules: { id: string; name: string; text: strin
   const mentionedBy = new Map<string, string[]>();
   const named = rules.filter((r) => r.name.length >= 4).sort((a, b) => b.name.length - a.name.length);
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patterns = named.map((r) => ({ id: r.id, re: new RegExp(`\\b${esc(r.name)}\\b`, 'i') }));
+  // A name can only appear in a text if the text has the name's first word, so each text is only tested against the names
+  // that start with one of its words (not against every name in the library).
+  const firstWord = (s: string) => s.match(/\w+/)?.[0].toLowerCase();
+  const byWord = new Map<string, { id: string; re: RegExp }[]>();
+  for (const r of named) {
+    const w = firstWord(r.name);
+    if (!w) continue;
+    const list = byWord.get(w) ?? [];
+    list.push({ id: r.id, re: new RegExp(`\\b${esc(r.name)}\\b`, 'i') });
+    byWord.set(w, list);
+  }
+  const order = new Map(named.map((r, i) => [r.id, i]));
   for (const r of rules) {
-    const found = patterns.filter((p) => p.id !== r.id && p.re.test(r.text)).map((p) => p.id);
+    const found: string[] = [];
+    for (const w of new Set((r.text.toLowerCase().match(/\w+/g) ?? []))) {
+      for (const p of byWord.get(w) ?? []) if (p.id !== r.id && p.re.test(r.text)) found.push(p.id);
+    }
     if (!found.length) continue;
+    found.sort((a, b) => order.get(a)! - order.get(b)!); // longest name first, as before
     mentions.set(r.id, found);
     for (const id of found) mentionedBy.set(id, [...(mentionedBy.get(id) ?? []), r.id]);
   }

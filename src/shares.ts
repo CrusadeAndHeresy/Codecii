@@ -7,8 +7,7 @@ const SHAPE = /^CDC2\.[A-HJKMNP-Z2-9]{8}$/;
 export const isShort = (t: string) => SHAPE.test(t.trim().toUpperCase().replace(/^CDC2\./i, SHORT));
 export const isCode = (t: string) => t.startsWith('CDC1.') || isShort(t);
 
-// A list is only needed for a few minutes; a game lasts the day. Both are removed early when the game ends.
-export const LIST_MINUTES = 180;
+// A game lasts the day; it is removed early when the game ends.
 export const GAME_MINUTES = 24 * 60;
 
 const timeout = <T,>(p: PromiseLike<T>, ms = 8000) =>

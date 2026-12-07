@@ -4,7 +4,7 @@ import type { Edition, Entity, GameSystem, LibImage, Rule, Source, Tier } from '
 import { buildEditionIndex, type EditionIndex, type Hit, type HitKind, type Scope } from './search';
 import { csvToImport, FORMAT, planImport, statText, type ImportFile, type ImportPlan } from './importer';
 import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bundle';
-import { applyImport, eraseAll, loadRuleView, preferPrinting, removeSource, removeSystem, resolveById, setSectionTier, setStatus, type RuleView } from './store';
+import { applyImport, eraseAll, loadRuleView, preferPrinting, removeSource, removeSystem, setSectionTier, setStatus, type RuleView } from './store';
 import { buildCombo, loadEntityView, type Combo, type EntityView, type InPlay, type ProfileView, type SwapView, type TrayRef, type WargearView } from './views';
 import type { ReactNode } from 'react';
 import { myRole, signOut } from './auth';
@@ -89,7 +89,7 @@ export default function App() {
   let detail: JSX.Element | null = null;
   if (current && index) {
     const key = current + version;
-    if (current.startsWith('r:')) detail = <RuleCard key={key} ruleId={current.slice(2)} index={index} nav={nav} onChange={bump} />;
+    if (current.startsWith('r:')) detail = <RuleCard key={current} ruleId={current.slice(2)} index={index} nav={nav} onChange={bump} />;
     else if (current.startsWith('e:')) detail = <EntityCard key={key} entityId={current.slice(2)} nav={nav} />;
     else if (current.startsWith('c:')) detail = (
       <ComboView key={key + tray.join()} refs={current === 'c:tray' ? tray : [current.slice(2) as TrayRef]} fromTray={current === 'c:tray'}

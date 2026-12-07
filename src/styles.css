@@ -47,7 +47,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 8px; }
 .filters button { width: 100%; min-height: 40px; padding: 8px 6px; font-size: .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .filters button.on { border-color: var(--gold); color: var(--gold); }
-.filters .sep { flex-basis: 100%; height: 0; margin: 0; }
 
 /* lists */
 .results { list-style: none; margin: 0; padding: 0; }
@@ -124,10 +123,6 @@ code { font-size: .85rem; color: var(--gold); }
 /* rule blocks and unit pages */
 .tray-btn { margin: 12px 0; }
 .row-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; }
-.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin: 12px 0 8px; }
-.stats div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 6px 2px; }
-.stats span { display: block; font-size: .75rem; color: var(--muted); }
-.stats b { font-size: 1.1rem; }
 .ruleblock { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; }
 .rb-name { display: flex; align-items: center; width: 100%; background: none; border: 0; padding: 0; min-height: 36px; font-weight: 700; font-size: 1.05rem; text-align: left; }
 .rb-name:disabled { opacity: .8; }
@@ -167,8 +162,6 @@ details.rule-dd > summary { font-weight: 500; min-height: 40px; }
 .dgroup { margin: 10px 0; }
 .dlabel { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px; }
 button.link { background: none; border: 0; color: var(--gold); padding: 10px 0; min-height: 44px; text-align: left; cursor: pointer; font-weight: 600; }
-.wg { border-bottom: 1px solid var(--line); padding: 2px 0 6px; }
-.wg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .opts { margin: 0; padding-left: 18px; }
 .opts li { margin: 6px 0; }
 
@@ -292,7 +285,6 @@ details.intro[open] > summary::before { content: '▾ '; }
 .game label.field select { width: 100%; min-height: 44px; padding: 8px 10px; font-size: 1rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .game .wide, .game .primary { width: 100%; min-height: 44px; }
 .game .row-btns > button { flex: 1; }
-.game .file-btn.wide { justify-content: center; margin-top: 8px; }
 .game .small-btn.wide { margin-top: 8px; }
 .game label.field textarea { font-weight: 400; color: var(--text); }
 .game .dd { margin: 8px 0; }
