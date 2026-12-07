@@ -88,16 +88,11 @@ export function typeParts(unitType?: string, subTypes: string[] = []): { label: 
   for (const x of subs) if (x && !seen.has(x.toLowerCase())) { seen.add(x.toLowerCase()); out.push({ label: x, isType: false }); }
   return out;
 }
-export const typeLabels = (unitType?: string, subTypes: string[] = []) => typeParts(unitType, subTypes).map((p) => p.label);
 // Rule ids a type or sub-type may be stored under, best first.
 export function typeIdCandidates(editionId: string, p: { label: string; isType: boolean }) {
   const names = p.isType ? [p.label, `${p.label} Type`]
     : [/sub-type$/i.test(p.label) ? p.label : `${p.label} Sub-Type`, `Fortification - Sub-Type ${p.label}`, p.label];
   return names.map((n) => ids.rule(editionId, n));
-}
-// Rule ids for a unit type and its sub-types, in the same order as their labels (the first candidate of each).
-export function typeRuleIds(editionId: string, unitType?: string, subTypes: string[] = []) {
-  return typeParts(unitType, subTypes).map((p) => typeIdCandidates(editionId, p)[0]);
 }
 // The same, but each id is the one the library actually has when it has any of the candidates.
 export async function resolveTypeIds(db: LibraryDB, editionId: string, unitType?: string, subTypes: string[] = []) {
