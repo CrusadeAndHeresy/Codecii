@@ -10,6 +10,7 @@ import { scrollToTop, rememberScroll, restoreScroll } from './scroll';
 import { hideSplash } from './splash';
 import { keepStorage } from './backup';
 import { pref, type Nav, type Pin } from './common';
+import ReleaseNotice from './ReleaseNotice';
 import { SearchPane } from './SearchPane';
 import { RuleCard } from './RuleCard';
 import { EntityCard } from './EntityCard';
@@ -200,6 +201,7 @@ export default function App() {
       </nav>
       </div>
 
+      <ReleaseNotice version={version} onLibrary={() => { setTab('library'); setStack([]); }} />
       {split && tab === 'game' && <div className="gamehead pad game" ref={setHeadEl} />}
       {split ? (
         <div className={`split${tab === 'game' ? ' noalign' : ''}`} ref={splitRef}>

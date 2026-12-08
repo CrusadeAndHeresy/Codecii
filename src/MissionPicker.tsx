@@ -1,4 +1,6 @@
-// Pick a game type first, then either choose one mission or tick a pool and roll from it.
+// First: choose the mission, or roll for it. Each way is its own path:
+//   choose — game type → mission → how it's played → map;
+//   roll   — game type (picked or rolled) → tick a pool → roll the mission → roll how it's played and the map.
 import { useEffect } from 'react';
 import type { EditionIndex } from './search';
 import MissionBody from './MissionBody';
@@ -10,7 +12,8 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
   tree: MissionNode[]; value: string; onChange: (ruleId: string) => void; map: string; onMap: (name: string) => void; variant: string; onVariant: (v: string) => void; index: EditionIndex; open: (nav: string) => void;
 }) {
   const [typeName, setTypeName] = useKept('pick.type', '');
-  const [random, setRandom] = useKept('pick.random', false);
+  const [how, setHow] = useKept<'' | 'choose' | 'roll'>('pick.how', '');
+  const random = how === 'roll';
   const [ticked, setTicked] = useKept<Set<string>>('pick.ticked', new Set());
   const type = tree.find((t) => t.name === typeName);
   const all = type ? allMissions(type) : [];
@@ -67,30 +70,37 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
   ];
 
   if (!tree.length) return <p className="muted">No tagged missions in your library yet. Re-import your mission books.</p>;
+  const pickHow = (h: 'choose' | 'roll') => { if (h !== how) { setHow(h); onChange(''); onMap(''); } };
   return (
     <>
-      <label className="field">Game type
-        <select value={typeName} onChange={(e) => pickType(e.target.value)}>
-          <option value="">Choose…</option>
-          {tree.map((t) => <option key={t.name} value={t.name}>{t.name} ({allMissions(t).length})</option>)}
-        </select>
-      </label>
-      <div className="row-btns"><button className="small-btn wide" onClick={() => pickType(pickOne(tree)!.name)}>Random game type</button></div>
-      {type && (
+      <div className="pick-how" role="radiogroup" aria-label="How do you pick the mission?">
+        {([['choose', 'Choose it', 'Pick the game type and mission'], ['roll', 'Roll for it', 'Random from the missions you tick']] as const).map(([h, t, sub]) => (
+          <button key={h} role="radio" aria-checked={how === h} className={`opp-choice${how === h ? ' on' : ''}`} onClick={() => pickHow(h)}>
+            <span className="oc-title">{t}</span><span className="oc-sub">{sub}</span>
+          </button>
+        ))}
+      </div>
+      {how && (
+        <label className="field">Game type
+          <select value={typeName} onChange={(e) => pickType(e.target.value)}>
+            <option value="">Choose…</option>
+            {tree.map((t) => <option key={t.name} value={t.name}>{t.name} ({allMissions(t).length})</option>)}
+          </select>
+        </label>
+      )}
+      {random && tree.length > 1 && <div className="row-btns"><button className="small-btn wide" onClick={() => pickType(pickOne(tree)!.name)}>Roll the game type</button></div>}
+      {how && type && (
         <>
-          <div className="bgrid">
-            <button className={`small-btn${random ? '' : ' on'}`} onClick={() => { setRandom(false); onChange(''); }}>Choose mission</button>
-            <button className={`small-btn${random ? ' on' : ''}`} onClick={() => { setRandom(true); onChange(''); }}>Random mission</button>
-          </div>
           {!random ? (
             <label className="field">Mission
               <select value={value} onChange={(e) => onChange(e.target.value)}>
-                <option value="">No mission</option>
+                <option value="">Choose…</option>
                 {options(type, [])}
               </select>
             </label>
           ) : (
             <>
+              <div className="fieldlabel">Missions to roll from</div>
               <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontWeight: 650 }}>
                 <input type="checkbox" checked={pool.length === all.length}
                   onChange={() => setTicked(new Set(pool.length === all.length ? [] : all.map((m) => m.id)))} />
@@ -98,7 +108,7 @@ export default function MissionPicker({ tree, value, onChange, map, onMap, varia
               </label>
               {type.missions.map(box)}
               {type.children.map(group)}
-              <button className="primary" disabled={!pool.length} onClick={() => onChange(pickOne(pool)!.id)}>Roll from {pool.length} mission{pool.length === 1 ? '' : 's'}</button>
+              <button className="primary" disabled={!pool.length} onClick={() => onChange(pickOne(pool)!.id)}>{chosen ? 'Roll again' : 'Roll'} from {pool.length} mission{pool.length === 1 ? '' : 's'}</button>
             </>
           )}
           {chosen && (

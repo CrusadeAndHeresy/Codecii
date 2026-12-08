@@ -377,3 +377,22 @@ details.intro[open] > summary::before { content: '▾ '; }
 .faq-more { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; }
 .faq-more > summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .faq-more .qa { margin: 0 0 12px; }
+
+/* Host a game: one choice for how the opponent's army gets in, and one for how the mission is picked */
+.opp-choices, .pick-how { display: grid; gap: 8px; margin: 6px 0 10px; }
+.pick-how { grid-template-columns: 1fr 1fr; }
+.opp-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 56px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); }
+.opp-choice.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.opp-choice .oc-title { font-weight: 700; }
+.opp-choice .oc-sub { font-size: .85rem; color: var(--muted); }
+.opp-choice.on .oc-title::before { content: '● '; color: var(--gold); }
+.opp-body { margin: 0 0 10px; }
+
+/* After an update: what's new, and what this device still needs */
+.release-notice { border: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; background: var(--panel); }
+.release-notice h3 { margin: 0 0 6px; }
+.release-notice ul { margin: 6px 0 10px; padding-left: 1.2em; }
+.release-notice li { margin: 4px 0; }
+.release-notice .primary { width: 100%; }
+.release-notice.small-notice p { margin: 0 0 6px; }

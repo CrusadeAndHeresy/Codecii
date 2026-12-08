@@ -13,7 +13,7 @@ export interface ImportFile {
   format: string;
   system: { name: string; publisher?: string };
   edition: { name: string; released?: string };
-  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string; replaces?: (string | { title: string; version?: string })[] };
+  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string; revision?: string; replaces?: (string | { title: string; version?: string })[] };
   rules?: ImportRule[];
   amendments?: ImportAmendment[];
   entities?: ImportEntity[];
@@ -116,7 +116,7 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
   const edition: Edition = { id: editionId, systemId, name: f.edition?.name ?? '', released: f.edition?.released, updatedAt: now };
   const source: Source = {
     id: sourceId, editionId, title: f.source?.title ?? '', kind: f.source?.kind, isCore: !!f.source?.isCore,
-    version: f.source?.version, published: f.source?.published, updatedAt: now,
+    version: f.source?.version, published: f.source?.published, revision: f.source?.revision, updatedAt: now,
   };
 
   // Pictures: validated first, so rules can point at them.
