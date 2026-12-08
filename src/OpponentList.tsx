@@ -40,6 +40,22 @@ export default function OpponentList({ value, onChange, armies, editionId, ents,
         <div className="note">{armySummary(value)}</div>
         {missing > 0 && <div className="note">{missing} unit{missing === 1 ? ' isn’t' : 's aren’t'} in your library, so {missing === 1 ? 'it shows' : 'they show'} without rules.</div>}
         {unsure > 0 && <div className="note">{unsure} unit{unsure === 1 ? ' is' : 's are'} marked “Check match”. Compare {unsure === 1 ? 'it' : 'them'} with their list.</div>}
+        <ul className="opp-units">
+          {value.units.map((u) => {
+            const e = u.entityId ? ents.get(u.entityId) : undefined;
+            const flag = !e ? 'Not in library' : (u.matchScore ?? 0) < SURE ? 'Check match' : '';
+            return (
+              <li key={u.id}>
+                <span className="opp-name">{e?.name ?? u.listName}{u.copies.length > 1 ? ` ×${u.copies.length}` : ''}
+                  {e && e.name !== u.listName && <span className="muted small"> (list: {u.listName})</span>}
+                  {flag && <span className="badge warn">{flag}</span>}</span>
+                <span className="muted small">{unitPoints(u) > 0 ? `${unitPoints(u)} pts` : ''}</span>
+                <button className="chip-x" aria-label={`Remove ${u.listName}`} title="Remove"
+                  onClick={() => onChange({ ...value, units: value.units.filter((x) => x.id !== u.id) })}>×</button>
+              </li>
+            );
+          })}
+        </ul>
         <button className="small-btn wide" onClick={() => onChange(undefined)}>Change opponent’s list</button>
       </>
     );

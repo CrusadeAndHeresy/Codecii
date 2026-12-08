@@ -171,7 +171,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
           <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>Scan Codecii Code</button>
           <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); oppFile.current?.click(); }}>Upload Here</button>
         </div>
-        <input ref={oppFile} type="file" multiple hidden accept="application/pdf,image/*,.txt,text/plain"
+        <input ref={oppFile} type="file" multiple hidden
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void guard(async () => setOpponent(buildOpponent(await readArmyFiles(f, () => {}), editionId, ents, index, f[0].name))); }} />
         {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
         {!wide && missionStep}

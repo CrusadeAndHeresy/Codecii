@@ -80,7 +80,7 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
       <h2>Armies</h2>
       <p className="muted">Add your army list. It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
       <label className={`file-btn${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Upload a list'}
-        <input type="file" multiple disabled={busy} accept="application/pdf,image/*,.txt,text/plain"
+        <input type="file" multiple disabled={busy}
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void run(async () => finish(await readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name)); }} />
       </label>
       <h3>Or paste it as text</h3>
@@ -359,6 +359,7 @@ function MatchCheck({ unit, entity, index, onChange }: { unit: ArmyUnit; entity?
       <div className="bgrid">
         {entity && <button className="small-btn ok" onClick={() => onChange({ ...unit, matchScore: 1 })}>✓ That’s right</button>}
         <button className="small-btn" onClick={() => setPicking(!picking)}>{picking ? 'Cancel' : entity ? 'Pick another' : 'Pick the unit'}</button>
+        <button className="small-btn danger" onClick={() => onChange(null)}>Not a unit: remove</button>
       </div>
       {picking && <Picker index={index} kinds={['unit']} placeholder="Search units…" onPick={(h) => onChange({ ...unit, entityId: h.id, matchScore: 1 })} />}
     </div>

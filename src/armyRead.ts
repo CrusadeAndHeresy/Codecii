@@ -1,7 +1,9 @@
-// Reads an army list from a PDF, one or more screenshots, a text file or pasted text. All on this device:
+// Reads an army list from a PDF, one or more screenshots, a text file, a New Recruit / BattleScribe roster
+// (.json, .ros, .rosz) or pasted text. The file pickers take any file (iPhone greys out types it doesn't know). All on this device:
 // no AI, no network except loading the reader files from this app (cached after the first use, like Creatio).
 import { ListReader } from './listReader';
 import type { Reading } from './army';
+import { isNewRecruitText, readNewRecruitText, readRosterText, unzipFirst } from './newRecruit';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const base = () => `${import.meta.env.BASE_URL}vendor/`;
@@ -62,6 +64,12 @@ export function joinOverlap(parts: string[][]): string[] {
 }
 
 export function readArmyText(text: string, fallbackName = 'Imported list', ocr = false): Reading {
+  // New Recruit / BattleScribe: the roster file pasted as text, or New Recruit's own text layout
+  if (!ocr) {
+    const roster = readRosterText(text);
+    if (roster) return roster;
+    if (isNewRecruitText(text)) return readNewRecruitText(text);
+  }
   return ListReader.readText(text, { fallbackName, ocr }) as Reading;
 }
 
@@ -70,6 +78,17 @@ export async function readArmyFiles(files: File[], say: (m: string) => void): Pr
   if (files.length > 1 || isImage(f)) {
     if (!files.every(isImage)) throw new Error('Choose either one list file or one or more screenshots.');
     return readArmyText(await ocrImages(files, say), 'Imported list', true);
+  }
+  if (/\.rosz$/i.test(f.name)) {
+    say('Reading the roster…');
+    const r = readRosterText(await unzipFirst(await f.arrayBuffer()));
+    if (!r) throw new Error('This .rosz file has no roster in it.');
+    return r;
+  }
+  if (/\.(json|ros)$/i.test(f.name)) {
+    const r = readRosterText(await f.text());
+    if (!r) throw new Error('This file is not a New Recruit or BattleScribe roster.');
+    return r;
   }
   if (isPdf(f)) {
     say('Reading the PDF…');

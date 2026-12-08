@@ -351,3 +351,10 @@ details.intro[open] > summary::before { content: '▾ '; }
 .cmp-stats { margin: 6px 0; }
 .cmp-pname { font-weight: 600; margin-bottom: 2px; }
 .cmp-col details.dd { margin-top: 8px; }
+
+/* opponent's list on the Game tab: one row per unit, each removable with one tap */
+.opp-units { list-style: none; margin: 0.5rem 0; padding: 0; }
+.opp-units li { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; border-bottom: 1px solid var(--line); }
+.opp-units .opp-name { flex: 1; }
+.opp-units .chip-x { min-width: 44px; min-height: 44px; font-size: 1.3rem; background: none; border: 0; color: var(--muted); }
+.opp-units .badge { margin-left: 6px; white-space: nowrap; }
