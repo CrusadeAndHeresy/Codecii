@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { RELEASE, staleBooks } from './release';
+
+const src = (title: string, revision?: string) => ({ id: title, title, revision } as any);
+describe('what a device needs after a release', () => {
+  it('flags only listed books with an older or missing revision', () => {
+    const [t, r] = Object.entries(RELEASE.books)[0];
+    const out = staleBooks([src(t), src(t.toUpperCase() + '!', r), src('Some Other Book')]);
+    expect(out.map((s) => s.title)).toEqual([t]);
+    expect(staleBooks([src(t, '2099-01-01')])).toEqual([]);
+  });
+  it('the version matches package.json', async () => {
+    const pkg = await import('../package.json');
+    expect(RELEASE.version).toBe(pkg.version);
+  });
+});

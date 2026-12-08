@@ -3,7 +3,7 @@ import { db } from './db';
 import type { LibImage, Rule } from './model';
 import type { EditionIndex, HitKind } from './search';
 import { loadRuleView, preferPrinting, setStatus, type RuleView } from './store';
-import { KIND_LABEL, ListRow, TrayButton, srcLabel, type NavProps } from './common';
+import { KIND_LABEL, ListRow, PinButton, TrayButton, srcLabel, type NavProps } from './common';
 
 const STATUS = { verified: '✓ Checked by you', 'ai-checked': 'AI double-checked', unverified: 'Not yet checked' };
 const paramName = (r: Rule) => (r.parameters.length ? `${r.name} (${r.parameters.map((p) => p.name).join(', ')})` : r.name);
@@ -37,7 +37,10 @@ export function RuleCard({ ruleId, index, nav, onChange }: { ruleId: string; ind
         {rule.phase && <span className="badge">{rule.phase}</span>}
         {rule.faction && <span className="badge faction">{rule.faction}</span>}
       </div>
-      <TrayButton refId={`r:${rule.id}`} nav={nav} />
+      <div className="row-btns">
+        <PinButton refId={`r:${rule.id}`} name={paramName(rule)} nav={nav} />
+        <TrayButton refId={`r:${rule.id}`} nav={nav} />
+      </div>
 
       {v.overrides && <div className="note">Faction version of <button className="link" onClick={() => nav.open('r:' + v.overrides!.id)}>{v.overrides.name}</button>. Use this one for {rule.faction}.</div>}
       {v.factionVersions.length > 0 && <div className="note">Some factions use their own version: {v.factionVersions.map((f) => (
@@ -82,6 +85,16 @@ export function RuleCard({ ruleId, index, nav, onChange }: { ruleId: string; ind
         <section><h3>FAQ</h3>{v.clarifications.map((x) => (
           <div key={x.a.id} className="qa"><b>Q: {x.a.question}</b><br />A: {x.a.text}<div className="source">{srcLabel(x.source, x.a.page)}</div></div>
         ))}</section>
+      )}
+
+      {v.faqMentions.length > 0 && (
+        <details className="faq-more">
+          <summary>{v.faqMentions.length} more FAQ answer{v.faqMentions.length === 1 ? '' : 's'} that mention{v.faqMentions.length === 1 ? 's' : ''} {rule.name}</summary>
+          {v.faqMentions.map((x) => (
+            <div key={x.a.id} className="qa"><b>Q: {x.a.question}</b><br />A: {x.a.text}
+              <div className="source">{x.ruleName && <><button className="link" onClick={() => nav.open('r:' + x.a.ruleId)}>{x.ruleName}</button> · </>}{srcLabel(x.source, x.a.page)}</div></div>
+          ))}
+        </details>
       )}
 
       {v.otherReadings.length > 0 && (

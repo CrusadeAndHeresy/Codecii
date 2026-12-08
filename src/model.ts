@@ -30,6 +30,7 @@ export interface Source {
   isCore: boolean;       // this source is the core rulebook (listed first, preferred when printings disagree)
   version?: string;      // "1.1" for versioned downloads/FAQs
   published: ISODate;    // drives "latest version" ordering
+  revision?: string;     // the file's own revision ("2026-12-09"): bumped when the transcription is corrected, so the app can tell an old copy
   updatedAt: number;
 }
 

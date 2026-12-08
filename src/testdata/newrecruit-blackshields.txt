@@ -1,0 +1,52 @@
+Blackshields - Ashen Claws Adepticon Stopgap 3000 (2) - [1 Primary Detachment, 1500 Point(s), 2 Auxiliary Detachment(s)]
+
+# ++ Crusade Force Organization Chart ++ [1 Primary Detachment, 1500 Point(s), 2 Auxiliary Detachment(s)]
+## Allegiance
+Allegiance: Loyalist
+
+## Army Configuration
+Rite of War: Rite of War: Blackshields (Blackshields Tactica, Gambit, Oaths of Moment)
+
+# ++ Primary - Crusade Primary Detachment ++ [1 Primary Detachment, 1105 Point(s)]
+## High Command [160 Point(s)]
+Praetor [160 Point(s)]: One Auxiliary Detachment, Pride is our Armour, Reapers of Lives
+• 1x Jump Pack Praetor [40 Point(s)]: Jump Pack [20 Point(s)], Bolt pistol (default), Thunder hammer [15 Point(s)], Frag grenades, Krak grenades, Melta bombs [5 Point(s)]
+
+## Command [95 Point(s)]
+Vigilator [95 Point(s)]: Nemesis rifle, Bolt pistol, Frag grenades, Krak grenades, Pride is our Armour, Reapers of Lives, Prime Unit (Paragon of Battle)
+
+## Elites [690 Point(s)]
+Seeker Squad [161 Point(s)]: Frag grenades, Krak grenades, Pride is our Armour, Reapers of Lives
+• 1x Seeker Sergeant: Bolt pistol, Kraken bolter
+• 4x Seeker [18 Point(s)]: Bolt pistol, Kraken bolter
+• 1x Seeker [28 Point(s)]: Bolt pistol, Kraken bolter, Nuncio-vox [10 Point(s)]
+• 1x Seeker [28 Point(s)]: Bolt pistol, Kraken bolter, Augury scanner [10 Point(s)]
+  Prime Unit (Logistical Benefit (LB - Fast Attack))
+Veteran Assault Squad [214 Point(s)]: Frag grenades, Krak grenades, Pride is our Armour, Reapers of Lives
+• 1x Veteran Sergeant [20 Point(s)]: Bolt pistol, Power lance [10 Point(s)], Melta bombs [10 Point(s)]
+• 3x Veteran Legionary [22 Point(s)]: Bolt pistol, Chainsword
+• 3x Veteran Legionary [32 Point(s)]: Bolt pistol, Power lance [10 Point(s)]
+Veteran Heavy Support Squad [315 Point(s)]: Pride is our Armour, Reapers of Lives, Frag grenades, Krak grenades
+• 1x Veteran Support Sergeant [20 Point(s)]: Bolt pistol, Plasma cannon [20 Point(s)]
+• 4x Support Veteran [40 Point(s)]: Bolt pistol, Plasma cannon [20 Point(s)]
+• 1x Support Veteran [50 Point(s)]: Bolt pistol, Plasma cannon [20 Point(s)], Nuncio-vox [10 Point(s)]
+• 1x Support Veteran [50 Point(s)]: Bolt pistol, Plasma cannon [20 Point(s)], Augury scanner [10 Point(s)]
+
+## Fast Attack [160 Point(s)]
+Javelin Speeder Squadron [160 Point(s)]: Pride is our Armour, Reapers of Lives
+• 2x Javelin Speeder [80 Point(s)]: Heavy bolter, Two lascannon [5 Point(s)] (2x Lascannon)
+
+# ++ Auxiliary - Heavy Support ++ [1 Auxiliary Detachment(s)]
+
+# ++ Auxiliary - Recon Demi-Company ++ [395 Point(s), 1 Auxiliary Detachment(s)]
+## Recon - Reconnaissance Squad Only [155 Point(s)]
+Reconnaissance Squad [155 Point(s)]: Frag grenades, Krak grenades, Pride is our Armour, Reapers of Lives
+• 1x Recon Sergeant [5 Point(s)]: Nemesis bolter [5 Point(s)], Bolt pistol
+• 2x Recon Legionary [22 Point(s)]: Nemesis bolter [5 Point(s)], Bolt pistol
+• 1x Recon Legionary [32 Point(s)]: Nemesis bolter [5 Point(s)], Bolt pistol, Nuncio-vox [10 Point(s)]
+• 1x Recon Legionary [32 Point(s)]: Nemesis bolter [5 Point(s)], Bolt pistol, Augury scanner [10 Point(s)]
+  Prime Unit (Logistical Benefit (LB - Fast Attack))
+
+## Fast Attack [240 Point(s)]
+Land Speeder Squadron [240 Point(s)]: Pride is our Armour, Reapers of Lives
+• 3x Land Speeder [80 Point(s)]: 2x Graviton gun [10 Point(s)], 2x Hunter-killer missile [5 Point(s)]

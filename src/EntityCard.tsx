@@ -4,7 +4,7 @@ import type { EditionIndex, HitKind } from './search';
 import { loadEntityPage, type EntityPage, type PageProfile } from './entityPage';
 import { ChoiceList, GearDrop, ProfileLink, RuleSection, StatLine } from './RuleDrops';
 import type { TrayRef } from './views';
-import { KIND_LABEL, ListRow, TrayButton, srcLabel, type NavProps } from './common';
+import { KIND_LABEL, ListRow, PinButton, TrayButton, srcLabel, type NavProps } from './common';
 
 export function Dropdown({ title, children, open, id }: { title: string; children: ReactNode; open?: boolean; id?: string }) {
   return (
@@ -54,6 +54,7 @@ export function EntityCard({ entityId, index, nav }: { entityId: string; index: 
         {e.faction && <span className="badge faction">{e.faction}</span>}
       </div>
       <div className="row-btns">
+        <PinButton refId={ref} name={e.name} nav={nav} />
         <TrayButton refId={ref} nav={nav} />
         <button className="small-btn" onClick={() => nav.open('c:' + ref)}>See all rules together</button>
       </div>

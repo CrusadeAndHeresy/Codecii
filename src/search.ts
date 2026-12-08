@@ -10,7 +10,7 @@ export interface Scope { cats?: string[]; notCats?: string[] }
 export interface Hit { id: string; ref: string; kind: HitKind; name: string; category: string; faction?: string; score: number; snippet: string; page?: string; book?: string }
 export interface Book { id: string; title: string; version?: string; kind: SourceKind; rules: number; entities: number }
 
-interface Doc { id: string; kind: HitKind; name: string; aliases: string; tags: string; category: string; text: string; faction: string;
+interface Doc { id: string; kind: HitKind; name: string; aliases: string; tags: string; category: string; text: string; faction: string; faq?: string;
   pg: Record<string, string>; cur: string } // pg: book id → page, for every book that prints (or amends) this entry; cur: the book of the current reading
 
 export interface EditionIndex {
@@ -47,6 +47,22 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
   const alsoBy = new Map<string, typeof amendments>(); // an FAQ answer that covers several rules counts for each of them
   amendments.forEach((a) => (a.alsoRuleIds ?? []).forEach((id) => alsoBy.set(id, [...(alsoBy.get(id) ?? []), a])));
 
+  // FAQ answers that name a rule without being filed under it ("…Shooting Attacks as part of a Reaction…" filed under
+  // Moved vs Stationary) are linked to every rule they name, by name or alias, so they show on those rules and are found by search.
+  const clar = amendments.filter((a) => a.type === 'clarification');
+  const faqOf = new Map<string, string[]>();
+  {
+    const names = rules.flatMap((r) => [r.name, ...r.aliases].map((name) => ({ id: r.id, name, text: '' })));
+    const mi = buildMentionIndex([...names, ...clar.map((a) => ({ id: 'q:' + a.id, name: '', text: `${a.question ?? ''} ${a.text ?? ''}` }))]);
+    for (const a of clar) {
+      const own = new Set([a.ruleId, ...(a.alsoRuleIds ?? [])]);
+      for (const id of new Set(mi.mentions.get('q:' + a.id) ?? [])) if (!own.has(id)) faqOf.set(id, [...(faqOf.get(id) ?? []), a.id]);
+    }
+  }
+  const clarById = new Map(clar.map((a) => [a.id, a]));
+  const faqText = (ruleId: string) => [...(aBy.get(ruleId) ?? []), ...(alsoBy.get(ruleId) ?? []), ...(faqOf.get(ruleId) ?? []).map((id) => clarById.get(id)!)]
+    .filter((a) => a.type === 'clarification').map((a) => `${a.question ?? ''} ${a.text ?? ''}`).join(' ');
+
   const pages = new Map<string, string>();
   const docs: Doc[] = rules
     .filter((r) => pBy.has(r.id)) // only rules that are actually printed somewhere
@@ -60,6 +76,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
         id: 'r:' + r.id, kind: 'rule' as HitKind, name: r.name, aliases: r.aliases.join(' '), tags: r.tags.join(' '), category: r.category,
         faction: r.faction ?? '', pg, cur: res.current?.source.id ?? '',
         text: [res.current?.printing.summary, res.current?.text].filter(Boolean).join(' '),
+        faq: faqText(r.id),
       };
     });
 
@@ -71,10 +88,10 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
   }));
 
   const ms = new MiniSearch<Doc>({
-    fields: ['name', 'aliases', 'tags', 'category', 'text', 'faction'],
+    fields: ['name', 'aliases', 'tags', 'category', 'text', 'faction', 'faq'],
     storeFields: ['kind', 'name', 'category', 'faction', 'text', 'pg', 'cur'],
     searchOptions: {
-      boost: { name: 4, aliases: 4, tags: 1.5, category: 1, faction: 1, text: 0.4 },
+      boost: { name: 4, aliases: 4, tags: 1.5, category: 1, faction: 1, text: 0.4, faq: 0.3 },
       prefix: true,
       fuzzy: (term) => (term.length <= 3 ? 0 : term.length <= 5 ? 1 : 0.25),
       combineWith: 'AND',
@@ -128,7 +145,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
 
   return {
     search, list, books, bookPages,
-    mentions: buildMentionIndex(docs.map((d) => ({ id: d.id.slice(2), name: d.name, text: d.text }))),
+    mentions: { ...buildMentionIndex(docs.map((d) => ({ id: d.id.slice(2), name: d.name, text: d.text }))), faqs: faqOf },
     entityCount: entities.length,
     rules: new Map(rules.map((r) => [r.id, r])),
     pages,

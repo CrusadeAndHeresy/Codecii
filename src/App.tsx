@@ -9,7 +9,8 @@ import GamePane from './GamePane';
 import { scrollToTop, rememberScroll, restoreScroll } from './scroll';
 import { hideSplash } from './splash';
 import { keepStorage } from './backup';
-import { pref, type Nav } from './common';
+import { pref, type Nav, type Pin } from './common';
+import ReleaseNotice from './ReleaseNotice';
 import { SearchPane } from './SearchPane';
 import { RuleCard } from './RuleCard';
 import { EntityCard } from './EntityCard';
@@ -50,6 +51,9 @@ export default function App() {
     return () => mq.removeEventListener('change', on);
   }, []);
   useEffect(() => { pref.set('tray', JSON.stringify(tray)); }, [tray]);
+  const [pins, setPins] = useState<Pin[]>(() => { try { return JSON.parse(pref.get('pins') ?? '[]'); } catch { return []; } });
+  useEffect(() => { pref.set('pins', JSON.stringify(pins)); }, [pins]);
+  const [pinMenu, setPinMenu] = useState(false);
   useEffect(() => { keepStorage(); void pruneLog(db); }, []);
   useEffect(() => { pref.set('book', bookPick ?? ''); }, [bookPick]);
 
@@ -79,7 +83,9 @@ export default function App() {
   const edition = editions.find((e) => e.id === editionId);
   const inTray = (ref: TrayRef) => tray.includes(ref);
   const toggleTray = (ref: TrayRef) => setTray((t) => (t.includes(ref) ? t.filter((x) => x !== ref) : [...t, ref]));
-  const nav = { open, back: split && stack.length < 2 && tab !== 'game' ? undefined : back, inTray, toggleTray };
+  const isPinned = (ref: TrayRef) => pins.some((p) => p.ref === ref);
+  const togglePin = (ref: TrayRef, name: string) => setPins((ps) => (ps.some((p) => p.ref === ref) ? ps.filter((p) => p.ref !== ref) : [...ps, { ref, name }]));
+  const nav = { open, back: split && stack.length < 2 && tab !== 'game' ? undefined : back, inTray, toggleTray, isPinned, togglePin };
 
   let detail: JSX.Element | null = null;
   if (current && index) {
@@ -142,7 +148,24 @@ export default function App() {
       <header className="top">
         <div className="brandrow">
           <h1 className="wordmark">Codecii</h1>
-          <button className="menu-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <button className={`pins-btn${pins.length ? ' has' : ''}`} aria-label="Pinned rules" aria-expanded={pinMenu} onClick={() => { setPinMenu((m) => !m); setMenu(false); }}>
+            📌{pins.length > 0 && <span className="count">{pins.length}</span>}
+          </button>
+          {pinMenu && (
+            <>
+              <div className="menu-back" onClick={() => setPinMenu(false)} />
+              <ul className="menu pins" aria-label="Pinned">
+                {!pins.length && <li className="muted small pin-empty">Nothing pinned yet. Open a rule or unit and tap 📌 Pin to keep it here.</li>}
+                {pins.map((p) => (
+                  <li key={p.ref} className="pin-row">
+                    <button className="pin-go" onClick={() => { setPinMenu(false); if (!onRules) setTab('search'); open(p.ref); }}>{p.name}</button>
+                    <button className="chip-x" aria-label={`Unpin ${p.name}`} onClick={() => togglePin(p.ref, p.name)}>×</button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <button className="menu-btn" aria-label="Menu" aria-expanded={menu} onClick={() => { setMenu((m) => !m); setPinMenu(false); }}>
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           {menu && (
@@ -178,6 +201,7 @@ export default function App() {
       </nav>
       </div>
 
+      <ReleaseNotice version={version} onLibrary={() => { setTab('library'); setStack([]); }} />
       {split && tab === 'game' && <div className="gamehead pad game" ref={setHeadEl} />}
       {split ? (
         <div className={`split${tab === 'game' ? ' noalign' : ''}`} ref={splitRef}>

@@ -80,7 +80,7 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
       <h2>Armies</h2>
       <p className="muted">Add your army list. It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
       <label className={`file-btn${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Upload a list'}
-        <input type="file" multiple disabled={busy} accept="application/pdf,image/*,.txt,text/plain"
+        <input type="file" multiple disabled={busy}
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void run(async () => finish(await readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name)); }} />
       </label>
       <h3>Or paste it as text</h3>
@@ -272,9 +272,8 @@ export function UnitCard({ readOnly, onClose, unit, entity, look, index, open, e
           {!folded && (
             <>
               {model.notes.map((n) => <div className="note" key={n}>{n}</div>)}
-              <RuleSection label="Type and sub-types" items={model.types} index={index} open={open} />
-              <RuleSection label="Special rules" items={model.rules} index={index} open={open} />
-              <RuleSection label="Traits" items={model.traits} index={index} open={open} />
+              {/* Weapons first, straight under the stats, so several units can be read one after another;
+                  the unit's rules sit below in one dropdown. */}
               <div className="dgroup">
                 <div className="dlabel">Wargear</div>
                 {model.wargear.length === 0 && <p className="muted small">None listed for this unit.</p>}
@@ -291,6 +290,20 @@ export function UnitCard({ readOnly, onClose, unit, entity, look, index, open, e
                   </div>
                 ))}
               </div>
+
+              {(() => {
+                const n = model.types.length + model.rules.length + model.traits.length;
+                return n > 0 && (
+                  <details className="dd unit-rules">
+                    <summary>Unit rules ({n})</summary>
+                    <div className="ddbody">
+                      <RuleSection label="Type and sub-types" items={model.types} index={index} open={open} />
+                      <RuleSection label="Special rules" items={model.rules} index={index} open={open} />
+                      <RuleSection label="Traits" items={model.traits} index={index} open={open} />
+                    </div>
+                  </details>
+                );
+              })()}
             </>
           )}
         </>
@@ -359,6 +372,7 @@ function MatchCheck({ unit, entity, index, onChange }: { unit: ArmyUnit; entity?
       <div className="bgrid">
         {entity && <button className="small-btn ok" onClick={() => onChange({ ...unit, matchScore: 1 })}>✓ That’s right</button>}
         <button className="small-btn" onClick={() => setPicking(!picking)}>{picking ? 'Cancel' : entity ? 'Pick another' : 'Pick the unit'}</button>
+        <button className="small-btn danger" onClick={() => onChange(null)}>Not a unit: remove</button>
       </div>
       {picking && <Picker index={index} kinds={['unit']} placeholder="Search units…" onPick={(h) => onChange({ ...unit, entityId: h.id, matchScore: 1 })} />}
     </div>

@@ -15,12 +15,11 @@ import MissionPicker from './MissionPicker';
 import MissionBody from './MissionBody';
 import MapSection from './MapSection';
 import { useKept } from './useKept';
-import OpponentList, { armySummary, buildOpponent } from './OpponentList';
-import { readArmyFiles } from './armyRead';
+import OpponentList, { armySummary, type OppMode } from './OpponentList';
 import { findMap, missionTree } from './missions';
 
 type View = 'home' | 'host' | 'join';
-type Mode = '' | 'join' | 'solo'; // how the opponent takes part: on their own device (joins by scanning the game code), or on this device only
+// How the opponent's army gets in (see OpponentList): on their own phone (they scan the game code), or on this phone.
 // A one-phone game is never turned into a code, and may have no opponent list.
 // waiting: the host is waiting for the opponent's army. joined: this phone scanned the host's game code.
 type Game = GamePack & { solo?: boolean; shareCode?: string; waiting?: boolean; joined?: boolean };
@@ -40,8 +39,8 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   const [sources, setSources] = useState<Source[]>([]);
   const [game, setGame] = useState<Game>();
   const [mine, setMine] = useKept('game.mine', '');
-  const [mode, setMode] = useKept<Mode>('game.mode', '');
-  const oppFile = useRef<HTMLInputElement>(null);
+  const [modeKept, setMode] = useKept<OppMode | string>('game.mode', 'phone');
+  const mode: OppMode = modeKept === 'saved' || modeKept === 'upload' ? modeKept : 'phone';
   const [opponent, setOpponent] = useKept<Army | undefined>('game.opponent', undefined);
   const [mission, setMission] = useKept('game.mission', '');
   const [map, setMap] = useKept('game.map', '');
@@ -89,7 +88,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
   }, [waitCode, game]);
 
   const tree = useMemo(() => missionTree(index?.rules.values() ?? []), [index]);
-  const go = (v: View) => { setView(v); setMsg(''); setMode(v === 'host' ? 'join' : ''); setOpponent(undefined); scrollToTop(); };
+  const go = (v: View) => { setView(v); setMsg(''); setMode('phone'); setOpponent(undefined); scrollToTop(); };
 
   if (!editionId || !index) return <div className="empty">Import a rules file first.</div>;
 
@@ -118,8 +117,8 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
     await replyShare(short, await encodePack({ v: 1, type: 'list', editionId, books, army }));
     await keep({ ...p, guest: army, books: mergeBooks(p.books, books), shareCode: short, joined: true });
   });
-  const solo = mode === 'solo';
-  const inviting = mode === 'join';
+  const solo = mode !== 'phone';
+  const inviting = mode === 'phone';
   // A game can't start until its mission is locked in (unless the library has no missions at all).
   const missionSet = tree.length === 0 || (!!mission && index.rules.has(mission));
   const ready = !!mine && missionSet && (solo || inviting);
@@ -137,7 +136,7 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
     };
     if (inviting) {
       const code = await putShare(await encodePack(g), GAME_MINUTES);
-      if (!code) throw new Error('Inviting an opponent needs a connection. Connect and try again, or choose Entered here.');
+      if (!code) throw new Error('Inviting an opponent needs a connection. Connect and try again, or choose another way to add their army.');
       g.shareCode = code; g.waiting = true;
     }
     await keep(g, !solo);
@@ -167,17 +166,11 @@ export default function GamePane({ index, editionId, open, wide, aside, head }: 
         <h3>{wide ? 'Armies' : '1. Armies'}</h3>
         {armies.length ? pickArmy(mine, setMine) : <p className="muted">Read a list on the Army tab first.</p>}
         <div className="fieldlabel">Opponent’s army</div>
-        <div className="bgrid">
-          <button className={`small-btn${inviting ? ' on' : ''}`} aria-pressed={inviting} onClick={() => { setMode('join'); setMsg(''); }}>Scan Codecii Code</button>
-          <button className={`small-btn${solo ? ' on' : ''}`} aria-pressed={solo} onClick={() => { setMode('solo'); setMsg(''); oppFile.current?.click(); }}>Upload Here</button>
-        </div>
-        <input ref={oppFile} type="file" multiple hidden accept="application/pdf,image/*,.txt,text/plain"
-          onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void guard(async () => setOpponent(buildOpponent(await readArmyFiles(f, () => {}), editionId, ents, index, f[0].name))); }} />
-        {solo && <OpponentList value={opponent} onChange={setOpponent} armies={armies} editionId={editionId} ents={ents} index={index} />}
+        <OpponentList mode={mode} setMode={setMode} value={opponent} onChange={setOpponent} armies={armies.filter((a) => a.id !== mine)} editionId={editionId} ents={ents} index={index} />
         {!wide && missionStep}
         {note}
         {!missionSet && <p className="muted small">Choose a mission to begin.</p>}
-        <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : 'Make game and show code'}</button>
+        <button className="primary" disabled={!ready} onClick={make}>{solo ? (opponent ? 'Start game' : 'Start without their list') : 'Make game and show code to scan'}</button>
         {wide && right(missionStep)}
       </div>
     );
