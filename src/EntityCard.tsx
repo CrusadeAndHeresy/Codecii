@@ -16,7 +16,7 @@ export function Dropdown({ title, children, open, id }: { title: string; childre
 }
 
 // One profile line's rules and wargear. The same pieces an army-list card is made of.
-function ProfileBody({ p, index, nav }: { p: PageProfile; index: EditionIndex; nav: NavProps }) {
+export function ProfileBody({ p, index, nav }: { p: PageProfile; index: EditionIndex; nav: NavProps }) {
   const ctx = { index, open: nav.open };
   return (
     <>
@@ -127,5 +127,77 @@ export function EntityCard({ entityId, index, nav }: { entityId: string; index: 
         </Dropdown>
       )}
     </article>
+  );
+}
+
+// One unit in a comparison: its stats up top, then Options and Rules as dropdowns.
+export function UnitCompareCard({ entityId, index, nav, onRemove }: { entityId: string; index: EditionIndex; nav: NavProps; onRemove?: () => void }) {
+  const [v, setV] = useState<EntityPage | null>();
+  useEffect(() => { let live = true; loadEntityPage(db, entityId).then((x) => live && setV(x ?? null)); return () => { live = false; }; }, [entityId]);
+  if (v === undefined) return <div className="cmp-col empty">Loading…</div>;
+  if (v === null) return <div className="cmp-col empty">Not in your library yet.</div>;
+  const e = v.entity;
+  const ctx = { index, open: nav.open };
+  const wargearNames = new Set(v.profiles.flatMap((p) => p.wargear.map((w) => w.name)));
+  const swaps = v.swaps.filter((sw) => !wargearNames.has(sw.replaces));
+  const hasOptions = swaps.length > 0 || v.options.length > 0;
+  const lines = v.profiles.map((p, i) => ({ p, i, name: p.names.join(' / ') }));
+  const nRules = new Set(v.profiles.flatMap((p) => [...p.types, ...p.rules, ...p.traits].map((r) => r.ruleId))).size;
+  const nGear = v.profiles.reduce((n, p) => n + p.wargear.length, 0);
+  return (
+    <div className="cmp-col">
+      <div className="cmp-head">
+        <button className="link-plain cmp-name" onClick={() => nav.open('e:' + e.id)}>{e.name} ›</button>
+        {onRemove && <button className="x" aria-label={`Remove ${e.name}`} onClick={onRemove}>×</button>}
+      </div>
+      <div className="badges">
+        {e.unitType && <span className="badge">{e.unitType}{e.subTypes.length ? ` (${e.subTypes.join(', ')})` : ''}</span>}
+        {e.faction && <span className="badge faction">{e.faction}</span>}
+        {e.points && <span className="badge">{e.points} pts</span>}
+      </div>
+      {lines.map(({ p, i, name }) => (
+        <div key={i} className="cmp-stats">
+          {v.multi && <div className="small-text cmp-pname">{name}</div>}
+          <StatLine stats={p.stats} />
+        </div>
+      ))}
+      {hasOptions && (
+        <Dropdown title="Options and swaps">
+          {swaps.map((sw, i) => (
+            <div key={i} className="dgroup">
+              <div className="dlabel">Replace {sw.replaces}</div>
+              <ChoiceList items={sw.choices} open={nav.open} />
+            </div>
+          ))}
+          {v.options.length > 0 && <div className="dgroup"><div className="dlabel">Other options</div><ChoiceList items={v.options} open={nav.open} /></div>}
+        </Dropdown>
+      )}
+      <Dropdown title={`Rules (${nRules})`}>
+        {v.multi ? lines.map(({ p, i, name }) => (
+          <div key={i}><div className="dlabel">{name}</div><ProfileRules p={p} {...ctx} /></div>
+        )) : <ProfileRules p={v.profiles[0]} {...ctx} />}
+      </Dropdown>
+      {nGear > 0 && (
+        <Dropdown title={`Weapons and wargear (${nGear})`}>
+          {lines.map(({ p, i, name }) => p.wargear.length > 0 && (
+            <div key={i} className="dgroup">
+              {v.multi && <div className="dlabel">{name}</div>}
+              {p.wargear.map((g) => <GearDrop key={g.key} g={g} {...ctx} />)}
+            </div>
+          ))}
+        </Dropdown>
+      )}
+    </div>
+  );
+}
+
+function ProfileRules({ p, index, open }: { p: PageProfile; index: EditionIndex; open: (ref: string) => void }) {
+  const ctx = { index, open };
+  return (
+    <>
+      <RuleSection label="Special rules" items={p.rules} none="None listed" {...ctx} />
+      {p.types.length > 0 && <RuleSection label="Unit type" items={p.types} {...ctx} />}
+      {p.traits.length > 0 && <RuleSection label="Traits" items={p.traits} {...ctx} />}
+    </>
   );
 }

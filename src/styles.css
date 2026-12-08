@@ -340,3 +340,14 @@ details.intro[open] > summary::before { content: '▾ '; }
   .urow.on { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
   .urow-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 }
+
+/* Unit comparison: stats on top, options and rules as dropdowns. Stacked on a phone, side by side when there is room. */
+.cmp-grid { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 8px; }
+@media (min-width: 720px) { .cmp-grid.n2, .cmp-grid.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .cmp-grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cmp-col { border: 1px solid var(--line, #3a3a3a); border-radius: 12px; padding: 10px 12px 12px; min-width: 0; }
+.cmp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cmp-name { font-size: 1.1rem; font-weight: 700; text-align: left; min-height: 44px; }
+.cmp-stats { margin: 6px 0; }
+.cmp-pname { font-weight: 600; margin-bottom: 2px; }
+.cmp-col details.dd { margin-top: 8px; }
