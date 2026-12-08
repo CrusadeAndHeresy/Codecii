@@ -3,8 +3,9 @@
 import type { Source } from './model';
 
 export const RELEASE = {
-  version: '0.9.4',
+  version: '0.9.5',
   notes: [
+    'Codecii now tells you when an update is out: tap Update now. It checks when you open the app and every 15 minutes.',
     'New Recruit and BattleScribe lists: upload the .json or .rosz file, or paste the copied text. Units come in exactly, with no extras.',
     'Praetor is no longer read as Praetorian Command Squad. Close names are offered, never picked for you.',
     'Remove any unit that isn’t a unit in one tap, on the Army and Game tabs.',

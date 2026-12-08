@@ -8,16 +8,27 @@ import pkg from './package.json';
 // shown on the About card so you can tell which build a phone is running
 const commit = (process.env.CF_PAGES_COMMIT_SHA || (() => { try { return execSync('git rev-parse HEAD').toString(); } catch { return ''; } })()).trim().slice(0, 7);
 
+// One stamp per build: baked into the app, and written to /version.json (never cached) so a running app can
+// tell when a newer build is live.
+const built = new Date().toISOString();
+const versionFile = () => ({
+  name: 'version-json',
+  generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: pkg.version, commit, built }) });
+  },
+});
+
 // `npm run build`   → installable offline PWA (dist/)
 // `npm run preview:single` → one self-contained HTML file for quick previews (dist-single/)
 export default defineConfig(({ mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_COMMIT__: JSON.stringify(commit),
-    __APP_BUILT__: JSON.stringify(new Date().toISOString()),
+    __APP_BUILT__: JSON.stringify(built),
   },
   plugins: [
     react(),
+    mode === 'single' ? null : versionFile(),
     mode === 'single'
       ? viteSingleFile()
       : VitePWA({
