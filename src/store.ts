@@ -137,6 +137,7 @@ export interface RuleView extends ResolvedRule {
   previous?: Rule;        // same rule in an older edition
   next?: Rule;
   entities: { entity: Entity; value?: string; via?: string }[]; // via = carried on a weapon/wargear
+  faqMentions: { a: Amendment; source: Source; ruleName?: string }[]; // FAQ answers filed under another rule that name this one
 }
 
 export async function loadRuleView(db: LibraryDB, ruleId: string, mentionIndex: MentionIndex, book?: string): Promise<RuleView | undefined> {
@@ -160,11 +161,20 @@ export async function loadRuleView(db: LibraryDB, ruleId: string, mentionIndex: 
     previous: rule.supersedes ? await db.rules.get(rule.supersedes) : undefined,
     next: await db.rules.where('supersedes').equals(ruleId).first(),
     entities: await withCarriers(db, entities.map((entity) => ({ entity, value: entity.rules.find((r) => r.ruleId === ruleId)?.value }))),
+    faqMentions: await faqMentions(db, mentionIndex.faqs?.get(ruleId) ?? [], sources),
   };
 }
 
+async function faqMentions(db: LibraryDB, ids: string[], sources: Source[]) {
+  if (!ids.length) return [];
+  const src = new Map(sources.map((s) => [s.id, s]));
+  const as = (await db.amendments.bulkGet(uniq(ids))).filter((a): a is Amendment => !!a && src.has(a.sourceId));
+  const names = new Map((await db.rules.bulkGet(uniq(as.map((a) => a.ruleId)))).filter((r): r is Rule => !!r).map((r) => [r.id, r.name]));
+  return as.map((a) => ({ a, source: src.get(a.sourceId)!, ruleName: names.get(a.ruleId) }));
+}
+
 // Which rules name other rules in their text: computed per edition from current text.
-export interface MentionIndex { mentions: Map<string, string[]>; mentionedBy: Map<string, string[]> }
+export interface MentionIndex { mentions: Map<string, string[]>; mentionedBy: Map<string, string[]>; faqs?: Map<string, string[]> } // faqs: rule id → FAQ answers filed elsewhere that name it
 
 export function buildMentionIndex(rules: { id: string; name: string; text: string }[]): MentionIndex {
   const mentions = new Map<string, string[]>();

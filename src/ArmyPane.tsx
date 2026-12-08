@@ -272,9 +272,8 @@ export function UnitCard({ readOnly, onClose, unit, entity, look, index, open, e
           {!folded && (
             <>
               {model.notes.map((n) => <div className="note" key={n}>{n}</div>)}
-              <RuleSection label="Type and sub-types" items={model.types} index={index} open={open} />
-              <RuleSection label="Special rules" items={model.rules} index={index} open={open} />
-              <RuleSection label="Traits" items={model.traits} index={index} open={open} />
+              {/* Weapons first, straight under the stats, so several units can be read one after another;
+                  the unit's rules sit below in one dropdown. */}
               <div className="dgroup">
                 <div className="dlabel">Wargear</div>
                 {model.wargear.length === 0 && <p className="muted small">None listed for this unit.</p>}
@@ -291,6 +290,20 @@ export function UnitCard({ readOnly, onClose, unit, entity, look, index, open, e
                   </div>
                 ))}
               </div>
+
+              {(() => {
+                const n = model.types.length + model.rules.length + model.traits.length;
+                return n > 0 && (
+                  <details className="dd unit-rules">
+                    <summary>Unit rules ({n})</summary>
+                    <div className="ddbody">
+                      <RuleSection label="Type and sub-types" items={model.types} index={index} open={open} />
+                      <RuleSection label="Special rules" items={model.rules} index={index} open={open} />
+                      <RuleSection label="Traits" items={model.traits} index={index} open={open} />
+                    </div>
+                  </details>
+                );
+              })()}
             </>
           )}
         </>
