@@ -21,6 +21,7 @@ export interface EntityPage {
   profiles: PageProfile[];   // always at least one
   swaps: SwapView[];
   options: ChoiceItem[];
+  differs: { source?: Source; stats: Stat[]; profiles?: { names: string[]; stats: Stat[] }[]; page?: string }[]; // other books' readings that differ
   usedBy: Entity[];          // units that carry this weapon/wargear
   carriedFor: Record<string, string>; // carrier id → the profile line(s) that take this item
 }
@@ -70,5 +71,7 @@ export async function loadEntityPage(db: LibraryDB, entityId: string): Promise<E
     const lines = (u.profiles ?? []).filter((p) => p.wargearIds.some((w) => w === entity.id || w === plain)).map((p) => p.names.join(' / '));
     if (lines.length) carriedFor[u.id] = lines.join('; ');
   }
-  return { entity, source: await db.sources.get(entity.sourceId), multi: own.length > 0, profiles, swaps, options, usedBy, carriedFor };
+  const srcs = new Map((await db.sources.toArray()).map((x) => [x.id, x]));
+  const differs = (entity.variants ?? []).map((v) => ({ source: srcs.get(v.sourceId), stats: v.stats, profiles: v.profiles?.map((p) => ({ names: p.names, stats: p.stats })), page: v.page }));
+  return { entity, source: srcs.get(entity.sourceId), differs, multi: own.length > 0, profiles, swaps, options, usedBy, carriedFor };
 }
