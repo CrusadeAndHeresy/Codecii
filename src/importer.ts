@@ -85,7 +85,7 @@ const PARAM_KINDS = ['number', 'roll', 'distance', 'text'];
 const ENTITY_TYPES = ['unit', 'wargear', 'weapon', 'other'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const IMAGE_KINDS: ImageKind[] = ['board-layout', 'list-design'];
-const IMAGE_TYPES = ['image/png', 'image/jpeg'];
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_IMAGE_BYTES = 1_500_000; // decoded size per picture; keeps one book file phone-sized
 
 // A stat the book leaves blank (no invulnerable save) is a dash, never the word "null".
@@ -131,12 +131,14 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
     if (!str(im.caption)) err(`${at}.caption`, 'Required, e.g. "Deployment Map: Dawn of War".');
     if (!IMAGE_TYPES.includes(im.mimeType)) err(`${at}.mimeType`, `Must be one of: ${IMAGE_TYPES.join(', ')}.`);
     if (!str(im.data) || !/^[A-Za-z0-9+/=\s]+$/.test(im.data)) return err(`${at}.data`, 'Needs base64 image data (no "data:" prefix).');
-    const bytes = Math.floor((im.data.replace(/\s/g, '').length * 3) / 4);
+    // a picture is often a megabyte of text: only copy it when it has line breaks to strip
+    const data = /\s/.test(im.data) ? im.data.replace(/\s/g, '') : im.data;
+    const bytes = Math.floor((data.length * 3) / 4);
     if (bytes > MAX_IMAGE_BYTES) return err(`${at}.data`, `Picture is ${Math.round(bytes / 1000)} KB; the limit is ${MAX_IMAGE_BYTES / 1000} KB. Shrink it.`);
     const libId = `${sourceId}#${im.id}`;
     imageIds.set(im.id, libId);
     images.push({ id: libId, sourceId, kind: im.kind, caption: im.caption, page: pageStr(im.page), source: im.source,
-      mimeType: im.mimeType, width: im.width, height: im.height, data: im.data.replace(/\s/g, '') });
+      mimeType: im.mimeType, width: im.width, height: im.height, data });
   });
 
   const rules: Rule[] = [];
@@ -301,7 +303,8 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
 
   if (!rules.length && !amendments.length && !entities.length) err('', 'Nothing to import: no rules, amendments or entities.');
 
-  images.forEach((im) => { if (!rules.some((r) => printings.some((p) => p.imageIds?.includes(im.id)))) warn(`images (${im.id})`, 'No rule points at this picture, so it won\'t show.'); });
+  const shown = new Set(printings.flatMap((p) => p.imageIds ?? []));
+  images.forEach((im) => { if (!shown.has(im.id)) warn(`images (${im.id})`, 'No rule points at this picture, so it won\'t show.'); });
   return { system, edition, source, rules, printings, amendments, entities, images, errors, warnings, replaces: replacedIds(raw as ImportFile) };
 }
 

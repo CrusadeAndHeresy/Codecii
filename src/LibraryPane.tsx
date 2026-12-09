@@ -7,7 +7,9 @@ import { applyImport, listPrintedDifferently, removeSource, removeSystem } from 
 import { keepStorage } from './backup';
 import { srcLabel } from './common';
 
-type Staged = { name: string; plan?: ImportPlan; file?: ImportFile; exists: boolean; error?: string };
+// size: the book's file in KB, and its pictures' share, so an oversized book shows before it goes into a library file
+type Staged = { name: string; plan?: ImportPlan; file?: ImportFile; exists: boolean; error?: string; kb?: number; picKb?: number; also?: string };
+const kb = (chars: number) => Math.round(chars / 1024);
 
 // File picking and review for imports; the chooser button can be placed anywhere, the review list goes once.
 function useImport(onDone: (editionId: string) => void) {
@@ -21,7 +23,8 @@ function useImport(onDone: (editionId: string) => void) {
     try {
       if (file?.format !== FORMAT) return failed(name, `Needs "format": "${FORMAT}" or "${BUNDLE_FORMAT}" at the top.`);
       const plan = planImport(file);
-      return { name, plan, file, exists: !!(await db.sources.get(plan.source.id)) };
+      const picKb = kb(plan.images.reduce((t, im) => t + im.data.length, 0));
+      return { name, plan, file, exists: !!(await db.sources.get(plan.source.id)), kb: kb(JSON.stringify(file).length), picKb };
     } catch (e) {
       return failed(name, `Couldn't read the file: ${(e as Error).message}`);
     }
@@ -41,16 +44,32 @@ function useImport(onDone: (editionId: string) => void) {
           bad.push(failed(f.name, `Couldn't read the file: ${(e as Error).message}`));
         }
       }
-      setStaged([...(await Promise.all(combine(picked).map(check))), ...bad]);
+      // one book at a time: a big library file holds dozens, and checking them all at once doubles the memory a phone needs
+      const out: Staged[] = [];
+      for (const p of combine(picked)) out.push(await check(p));
+      // two versions of the same book, neither replacing the other, would both be kept: say so
+      const byTitle = new Map<string, Staged[]>();
+      for (const st of out) if (st.plan) { const k = `${st.plan.edition.id}|${st.plan.source.title.toLowerCase()}`; byTitle.set(k, [...(byTitle.get(k) ?? []), st]); }
+      for (const group of byTitle.values()) if (group.length > 1)
+        for (const st of group) st.also = `Another version of this book is also here (${group.filter((g) => g !== st).map((g) => g.plan!.source.version ? `v${g.plan!.source.version}` : 'no version').join(', ')}). Both will be kept unless one replaces the other.`;
+      setStaged([...out, ...bad]);
     } finally { setReading(false); }
   };
 
   const importable = staged.filter((s) => s.plan && s.plan.errors.length === 0);
   const blocked = staged.length - importable.length;
 
-  const saveLibrary = () => {
-    const url = URL.createObjectURL(new Blob([libraryFile(importable.map((s) => s.file!))], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `codecii-library-${new Date().toLocaleDateString('en-CA')}.json` });
+  const saveLibrary = async () => {
+    const name = `codecii-library-${new Date().toLocaleDateString('en-CA')}.json`;
+    const blob = new Blob([libraryFile(importable.map((s) => s.file!))], { type: 'application/json' });
+    // An installed app on iPhone can't download a file: offer the share sheet (Save to Files, AirDrop) instead.
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }); return; }
+      catch (e) { if ((e as Error).name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
@@ -104,6 +123,9 @@ function useImport(onDone: (editionId: string) => void) {
                 <>
                   <div className="muted">{s.plan.system.name} · {s.plan.edition.name} · {s.plan.source.kind} · {s.plan.source.published}</div>
                   <div>{s.plan.rules.length} rules · {s.plan.amendments.length} FAQ changes · {s.plan.entities.length} units/wargear</div>
+                  {s.kb != null && <div className="muted small">{s.kb >= 1024 ? `${(s.kb / 1024).toFixed(1)} MB` : `${s.kb} KB`}{s.plan.images.length ? ` · ${s.plan.images.length} picture${s.plan.images.length === 1 ? '' : 's'}, ${s.picKb} KB` : ''}</div>}
+                  {s.plan.images.some((im) => im.data.length > 600_000) && <div className="note">Has a picture over 450 KB. It works, but makes the library file large. Saving it as JPEG or WebP shrinks it about five times.</div>}
+                  {s.also && <div className="note">{s.also}</div>}
                   {s.exists && <div className="note">You already have this source. It will be replaced.</div>}
                   {!!s.plan.replaces?.length && <div className="note">Takes over from an older copy, which will be removed.</div>}
                   {s.plan.errors.length > 0 && (
