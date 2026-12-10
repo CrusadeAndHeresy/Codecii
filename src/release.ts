@@ -5,7 +5,7 @@ import type { Source } from './model';
 export const RELEASE = {
   version: '0.9.5',
   notes: [
-    'Maps and slot charts redrawn: clean, sharp in dark mode, and the library file is a third of the size.',
+    'Maps and slot charts redrawn: clean, sharp in dark mode, and the library file is a third of the size. Zone Mortalis now has its deployment and sector maps.',
     'Codecii now tells you when an update is out: tap Update now. It checks when you open the app and every 15 minutes.',
     'New Recruit and BattleScribe lists: upload the .json or .rosz file, or paste the copied text. Units come in exactly, with no extras.',
     'Praetor is no longer read as Praetorian Command Squad. Close names are offered, never picked for you.',
@@ -42,6 +42,7 @@ export const RELEASE = {
     'Liber Hereticus 3.0 - World Eaters (Traitor Legion Rules)': '2026-12-08',
     'The Forges of Saturn': '2026-12-09.2',
     'Traitor Legions - Alpha Legion (Liber / Traitor Legion Rules, pp.292-303)': '2026-12-09.2',
+    'Journal Tactica: Zone Mortalis (scan pages)': '2026-12-10',
   } as Record<string, string>,
 };
 
