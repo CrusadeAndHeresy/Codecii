@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type EditionIndex, type Hit, type HitKind, type Scope } from './search';
+import { shadowedByRule, type EditionIndex, type Hit, type HitKind, type Scope } from './search';
+import { normName } from './normalize';
 import { db } from './db';
 import type { Entity, Rule } from './model';
 import { KIND_LABEL, ListRow, pref, type Nav } from './common';
@@ -86,10 +87,11 @@ function BrowsePane({ index, bookId, editionId, version, onOpen, openCats, setOp
   const inBook = (id: string) => !bookId || bookId in (index.bookPages.get(id) ?? {});
   const pageIn = (id: string) => (bookId ? index.bookPages.get(id)?.[bookId] : undefined);
   const all = [...index.rules.values()].filter((r) => inBook(r.id));
-  const bookEntities = entities.filter((e) => inBook(e.id));
+  const ruleNames = new Set(all.map((r) => r.normName));
+  const bookEntities = entities.filter((e) => inBook(e.id) && !shadowedByRule(e, ruleNames));
   const groups: { key: string; label: string; count: number }[] = [
     ...index.categories.map((c) => ({ key: 'r:' + c, label: c, count: all.filter((r) => r.category === c).length })),
-    ...(['unit', 'weapon', 'wargear'] as const).map((t) => ({ key: 'e:' + t, label: { unit: 'Units', weapon: 'Weapons', wargear: 'Wargear' }[t], count: bookEntities.filter((e) => e.type === t).length })),
+    ...(['unit', 'weapon', 'wargear'] as const).map((t) => ({ key: 'e:' + t, label: { unit: 'Units', weapon: 'Weapons', wargear: 'Wargear items' }[t], count: bookEntities.filter((e) => e.type === t).length })),
   ].filter((g) => g.count).filter((g) => {
     if (filter === 'All') return true;
     const k = g.key.startsWith('e:') ? ({ 'e:unit': 'Units', 'e:weapon': 'Wargear', 'e:wargear': 'Wargear' } as Record<string, string>)[g.key] : MISSION_CATS.includes(g.key.slice(2)) ? 'Missions' : DETACHMENT_CATS.includes(g.key.slice(2)) ? 'Detachments' : 'Rules';
@@ -100,9 +102,9 @@ function BrowsePane({ index, bookId, editionId, version, onOpen, openCats, setOp
   const body = (key: string): JSX.Element => {
     if (key.startsWith('e:')) {
       const list = bookEntities.filter((e) => e.type === key.slice(2)).sort((a, b) => (a.faction ?? '').localeCompare(b.faction ?? '') || a.name.localeCompare(b.name));
-      return <ul className="results">{list.map((e) => (
-        <ListRow key={e.id} name={e.name} faction={e.faction} meta={[e.unitType && `${e.unitType}${e.subTypes.length ? ` (${e.subTypes.join(', ')})` : ''}`, e.role, pageIn(e.id) && `p.${pageIn(e.id)}`].filter(Boolean).join(' · ')} onClick={() => onOpen('e:' + e.id)} />
-      ))}</ul>;
+      const row = (e: Entity) => <ListRow key={e.id} name={e.name} faction={e.faction} meta={[e.unitType && `${e.unitType}${e.subTypes.length ? ` (${e.subTypes.join(', ')})` : ''}`, e.role, pageIn(e.id) && `p.${pageIn(e.id)}`].filter(Boolean).join(' · ')} onClick={() => onOpen('e:' + e.id)} />;
+      if (key === 'e:weapon') return <WeaponGroups weapons={list} index={index} row={row} />;
+      return <ul className="results">{list.map(row)}</ul>;
     }
     const rules = all.filter((r) => r.category === key.slice(2));
     return <RuleGroups rules={rules} index={index} bookId={bookId} row={ruleRow} />;
@@ -182,6 +184,41 @@ function RuleGroups({ rules, index, bookId, row }: { rules: Rule[]; index: Editi
           ? <div key={sub} className="sub-one"><div className="dlabel">{sub}</div>{rs.map(row)}</div>
           : <details key={sub} className="dd group-dd"><summary><span>{sub}</span><span className="tag">{rs.length}</span></summary><div className="ddbody">{sortRules(rs).map(row)}</div></details>)}
       </div>
+    </details>
+  ))}</>;
+}
+
+// Weapons open by Ranged / Melee, then by type: the weapon's first trait that names a kind of weapon
+// (Bolt, Las, Chain, Power...). Paired weapons stay their own entries.
+const NOT_A_TYPE = new Set(['assault', 'strategic', 'tactical', 'template', 'strike', 'guided']);
+function weaponGroup(e: Entity, index: EditionIndex): [string, string] {
+  const lines = e.profiles?.length ? e.profiles : [{ stats: e.stats, traits: e.traits }];
+  const melee = lines.some((l) => l.stats.some((s) => s.label === 'AM' || s.label === 'SM'));
+  const ranged = lines.some((l) => l.stats.some((s) => s.label === 'R' || s.label === 'FP'));
+  const traitName = (id: string) => index.rules.get(id)?.name ?? id.slice(id.indexOf(':') + 1).replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const types = lines.flatMap((l) => l.traits.map((t) => traitName(t.ruleId))).filter((n) => !NOT_A_TYPE.has(normName(n)));
+  return [melee && !ranged ? 'Melee' : ranged && !melee ? 'Ranged' : melee ? 'Ranged and melee' : 'Other', types[0] ?? 'Other'];
+}
+
+function WeaponGroups({ weapons, index, row }: { weapons: Entity[]; index: EditionIndex; row: (e: Entity) => JSX.Element }) {
+  const tops = new Map<string, Map<string, Entity[]>>();
+  for (const w of weapons) {
+    const [top, sub] = weaponGroup(w, index);
+    const m = tops.get(top) ?? new Map<string, Entity[]>();
+    m.set(sub, [...(m.get(sub) ?? []), w]);
+    tops.set(top, m);
+  }
+  const ORDER = ['Ranged', 'Melee', 'Ranged and melee', 'Other'];
+  const subOrder = ([a]: [string, Entity[]], [b]: [string, Entity[]]) => (a === 'Other' ? 1 : 0) - (b === 'Other' ? 1 : 0) || a.localeCompare(b);
+  return <>{[...tops.entries()].sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(([top, subs]) => (
+    <details key={top} className="dd group-dd">
+      <summary><span>{top}</span><span className="tag">{[...subs.values()].reduce((n, l) => n + l.length, 0)}</span></summary>
+      <div className="ddbody">{[...subs.entries()].sort(subOrder).map(([sub, ws]) => (
+        <details key={sub} className="dd group-dd">
+          <summary><span>{sub}</span><span className="tag">{ws.length}</span></summary>
+          <div className="ddbody"><ul className="results">{ws.sort((a, b) => a.name.localeCompare(b.name) || (a.faction ?? '').localeCompare(b.faction ?? '')).map(row)}</ul></div>
+        </details>
+      ))}</div>
     </details>
   ))}</>;
 }

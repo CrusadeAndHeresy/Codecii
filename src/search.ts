@@ -1,6 +1,6 @@
 import MiniSearch from 'minisearch';
 import type { LibraryDB } from './db';
-import type { Rule, SourceKind } from './model';
+import type { Entity, Rule, SourceKind } from './model';
 import { normName, parseRuleRef } from './normalize';
 import { buildMentionIndex, resolveRule, type MentionIndex } from './store';
 
@@ -25,6 +25,9 @@ export interface EditionIndex {
   count: number;
   entityCount: number;
 }
+
+export const shadowedByRule = (e: Entity, ruleNames: Set<string>) =>
+  e.type === 'wargear' && !e.stats.length && !e.profiles?.length && ruleNames.has(normName(e.name));
 
 // Reactions sit together in Browse: Core, then Advanced, then Psychic.
 const CAT_KEYS: Record<string, string> = { 'Core Reaction': 'Reaction 1', 'Advanced Reaction': 'Reaction 2', 'Psychic Reaction': 'Reaction 3' };
@@ -84,7 +87,9 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
       };
     });
 
-  const entityDocs: Doc[] = entities.map((e) => ({
+  // A piece of wargear whose entry only points to a rule of the same name shows once, as that rule.
+  const ruleNames = new Set(rules.filter((r) => pBy.has(r.id)).map((r) => r.normName));
+  const entityDocs: Doc[] = entities.filter((e) => !shadowedByRule(e, ruleNames)).map((e) => ({
     id: 'e:' + e.id, kind: e.type as HitKind, name: e.name, aliases: (e.aliases ?? []).join(' '), faction: e.faction ?? '', pg: { [e.sourceId]: e.page ?? '' }, cur: e.sourceId,
     tags: [e.unitType, ...e.subTypes, ...e.keywords, e.role].filter(Boolean).join(' '),
     category: [e.unitType ? `${e.unitType}${e.subTypes.length ? ` (${e.subTypes.join(', ')})` : ''}` : e.type].join(''),
