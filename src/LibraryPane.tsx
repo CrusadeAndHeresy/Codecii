@@ -6,6 +6,10 @@ import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bund
 import { applyImport, listPrintedDifferently, removeSource, removeSystem } from './store';
 import { keepStorage } from './backup';
 import { srcLabel } from './common';
+import { supabase } from './auth';
+
+// The shared library lives in a private bucket that only people let into Codecii can read.
+export const LATEST = { bucket: 'codecii-library', file: 'codecii-library.json' };
 
 // size: the book's file in KB, and its pictures' share, so an oversized book shows before it goes into a library file
 type Staged = { name: string; plan?: ImportPlan; file?: ImportFile; exists: boolean; error?: string; kb?: number; picKb?: number; also?: string };
@@ -98,6 +102,21 @@ function useImport(onDone: (editionId: string) => void) {
     if (editionId) onDone(editionId);
   };
 
+  // One tap on any device: download the shared library and stage it exactly like a picked file.
+  const getLatest = async () => {
+    setResult(undefined);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) { setResult('You’re offline. Getting the latest library needs a connection; your books still work as they are.'); return; }
+    setReading(true);
+    try {
+      const { data, error } = await supabase.storage.from(LATEST.bucket).download(LATEST.file);
+      if (error || !data) throw error ?? new Error('no file');
+      await read([new File([data], 'Latest library')]);
+    } catch {
+      setResult('Couldn’t get the latest library. Check you’re signed in and online, then try again.');
+    } finally { setReading(false); }
+  };
+  const latest = () => <button className="primary" disabled={busy || reading} onClick={getLatest}>Get latest library</button>;
+
   const chooser = (label = 'Import files') => (
     <label className="file-btn">{label}
       <input type="file" multiple accept=".json,.csv,.txt,application/json,text/csv"
@@ -156,7 +175,7 @@ function useImport(onDone: (editionId: string) => void) {
       )}
     </div>
   );
-  return { chooser, review };
+  return { chooser, latest, review };
 }
 
 export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { onChange: () => void; version: number; onDone: (editionId: string) => void; onErased: () => void; onOpen: (editionId: string, nav: string) => void }) {
@@ -183,7 +202,7 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
     <div className="pad">
       <h2>Library</h2>
       {!data.systems.length && <p className="muted">Nothing here yet. Choose one or more rules files (JSON or CSV). Each file replaces only its own source.</p>}
-      <div className="import-top">{imp.chooser()}</div>
+      <div className="import-top">{imp.latest()}{imp.chooser()}</div>
       {imp.review}
       {data.systems.map((sys) => (
         <section key={sys.id}>
@@ -217,7 +236,7 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
           ))}
         </section>
       ))}
-      {data.systems.length > 0 && <div className="import-top">{imp.chooser()}</div>}
+      {data.systems.length > 0 && <div className="import-top">{imp.latest()}{imp.chooser()}</div>}
     </div>
   );
 }
