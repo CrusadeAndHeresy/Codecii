@@ -400,3 +400,7 @@ details.intro[open] > summary::before { content: '▾ '; }
 /* A newer build is live: one tap to update */
 .update-banner { position: fixed; z-index: 50; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; box-shadow: 0 6px 24px #0006; display: flex; align-items: center; gap: 10px; justify-content: space-between; border: 1px solid var(--gold); border-radius: 12px; padding: 8px 8px 8px 14px; background: var(--panel); font-weight: 600; }
 .update-banner .primary { min-height: 44px; padding: 0 16px; }
+/* Browse groups inside a category */
+details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
+.sub-one { margin: 8px 0 4px; }
+.sub-one .dlabel { margin: 0 0 2px 2px; }

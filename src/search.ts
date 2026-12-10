@@ -7,10 +7,10 @@ import { buildMentionIndex, resolveRule, type MentionIndex } from './store';
 export type HitKind = 'rule' | 'unit' | 'weapon' | 'wargear' | 'other';
 // Narrows rule hits by their category: cats = only these; notCats = all except these.
 export interface Scope { cats?: string[]; notCats?: string[] }
-export interface Hit { id: string; ref: string; kind: HitKind; name: string; category: string; faction?: string; score: number; snippet: string; page?: string; book?: string }
-export interface Book { id: string; title: string; version?: string; kind: SourceKind; rules: number; entities: number }
+export interface Hit { id: string; ref: string; kind: HitKind; name: string; category: string; group?: string; faction?: string; score: number; snippet: string; page?: string; book?: string }
+export interface Book { id: string; title: string; version?: string; kind: SourceKind; isCore?: boolean; rules: number; entities: number }
 
-interface Doc { id: string; kind: HitKind; name: string; aliases: string; tags: string; category: string; text: string; faction: string; faq?: string;
+interface Doc { id: string; kind: HitKind; name: string; aliases: string; tags: string; category: string; group?: string; text: string; faction: string; faq?: string;
   pg: Record<string, string>; cur: string } // pg: book id → page, for every book that prints (or amends) this entry; cur: the book of the current reading
 
 export interface EditionIndex {
@@ -25,6 +25,10 @@ export interface EditionIndex {
   count: number;
   entityCount: number;
 }
+
+// Reactions sit together in Browse: Core, then Advanced, then Psychic.
+const CAT_KEYS: Record<string, string> = { 'Core Reaction': 'Reaction 1', 'Advanced Reaction': 'Reaction 2', 'Psychic Reaction': 'Reaction 3' };
+const catKey = (c: string) => CAT_KEYS[c] ?? c;
 
 export async function buildEditionIndex(db: LibraryDB, editionId: string): Promise<EditionIndex> {
   const [rules, sources, entities] = await Promise.all([
@@ -73,7 +77,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
       (pBy.get(r.id) ?? []).forEach((p) => { pg[p.sourceId] = p.page ?? ''; });
       [...(aBy.get(r.id) ?? []), ...(alsoBy.get(r.id) ?? [])].forEach((a) => { if (!(a.sourceId in pg)) pg[a.sourceId] = a.page ?? ''; });
       return {
-        id: 'r:' + r.id, kind: 'rule' as HitKind, name: r.name, aliases: r.aliases.join(' '), tags: r.tags.join(' '), category: r.category,
+        id: 'r:' + r.id, kind: 'rule' as HitKind, name: r.name, aliases: r.aliases.join(' '), tags: r.tags.join(' '), category: r.category, group: r.section?.split(' > ').pop(),
         faction: r.faction ?? '', pg, cur: res.current?.source.id ?? '',
         text: [res.current?.printing.summary, res.current?.text].filter(Boolean).join(' '),
         faq: faqText(r.id),
@@ -89,7 +93,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
 
   const ms = new MiniSearch<Doc>({
     fields: ['name', 'aliases', 'tags', 'category', 'text', 'faction', 'faq'],
-    storeFields: ['kind', 'name', 'category', 'faction', 'text', 'pg', 'cur'],
+    storeFields: ['kind', 'name', 'category', 'group', 'faction', 'text', 'pg', 'cur'],
     searchOptions: {
       boost: { name: 4, aliases: 4, tags: 1.5, category: 1, faction: 1, text: 0.4, faq: 0.3 },
       prefix: true,
@@ -113,7 +117,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
   const toHit = (r: Record<string, any>, terms: string[], bookId: string | undefined, score: number): Hit => { // eslint-disable-line @typescript-eslint/no-explicit-any
     const sid: string = bookId ?? r.cur;
     return {
-      ref: r.id as string, id: (r.id as string).slice(2), kind: r.kind as HitKind, name: r.name, category: r.category, faction: r.faction || undefined,
+      ref: r.id as string, id: (r.id as string).slice(2), kind: r.kind as HitKind, name: r.name, category: r.category, group: r.group || undefined, faction: r.faction || undefined,
       score, snippet: snippet(r.text as string, terms),
       page: r.pg?.[sid] || undefined, book: srcMap.get(sid)?.title,
     };
@@ -139,7 +143,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
   const bookPages = new Map<string, Record<string, string>>([...docs, ...entityDocs].map((d) => [d.id.slice(2), d.pg]));
   const books: Book[] = [...sources]
     .sort((a, b) => Number(b.isCore) - Number(a.isCore) || a.published.localeCompare(b.published) || a.title.localeCompare(b.title))
-    .map((s) => ({ id: s.id, title: s.title, version: s.version, kind: s.kind,
+    .map((s) => ({ id: s.id, title: s.title, version: s.version, kind: s.kind, isCore: s.isCore,
       rules: docs.filter((d) => s.id in d.pg).length, entities: entityDocs.filter((d) => s.id in d.pg).length }))
     .filter((b) => b.rules + b.entities > 0);
 
@@ -149,7 +153,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
     entityCount: entities.length,
     rules: new Map(rules.map((r) => [r.id, r])),
     pages,
-    categories: [...new Set(docs.map((d) => d.category))].sort(),
+    categories: [...new Set(docs.map((d) => d.category))].sort((a, b) => catKey(a).localeCompare(catKey(b))),
     count: docs.length,
   };
 }

@@ -7,7 +7,7 @@ import { RuleDrop as InlineRule } from './RuleDrops';
 
 // Every rule category the books use, grouped so each filter covers a whole area of the rules.
 const MISSION_CATS = ['Mission', 'Mission Special Rule', 'Primary Objective', 'Secondary Objective', 'Objectives', 'Deployment Map', 'Leviathan Mission', 'Mission Objective', 'Mission Pack Rules', 'Battlefield Asset'];
-const DETACHMENT_CATS = ['Detachment', 'Primary Detachment', 'Prime Advantage', 'Army Selection'];
+const DETACHMENT_CATS = ['Detachment', 'Primary Detachment', 'Apex Detachment', 'Auxiliary Detachment', 'Attacker Detachment', 'Defender Detachment', 'Prime Advantage', 'Army Selection'];
 const KIND_FILTERS: { label: string; kinds?: HitKind[]; scope?: Scope }[] = [
   { label: 'All' },
   { label: 'Rules', kinds: ['rule'], scope: { notCats: [...MISSION_CATS, ...DETACHMENT_CATS] } },
@@ -68,7 +68,7 @@ function HitRow({ h, showBook, onOpen, on }: { h: Hit; showBook: boolean; onOpen
     <li>
       <button className={`hit ${on ? 'on' : ''}`} onClick={() => onOpen(h.ref)}>
         <span className="hit-name">{h.name}{h.faction && <span className="badge faction">{h.faction}</span>}</span>
-        <span className="hit-meta">{[h.kind === 'rule' ? h.category : `${KIND_LABEL[h.kind]} · ${h.category}`, showBook && h.book, h.page && `p.${h.page}`].filter(Boolean).join(' · ')}</span>
+        <span className="hit-meta">{[h.kind === 'rule' ? [h.category, h.group].filter(Boolean).join(' · ') : `${KIND_LABEL[h.kind]} · ${h.category}`, showBook && h.book, h.page && `p.${h.page}`].filter(Boolean).join(' · ')}</span>
         {h.snippet && <span className="hit-snip">{h.snippet}</span>}
       </button>
     </li>
@@ -105,15 +105,7 @@ function BrowsePane({ index, bookId, editionId, version, onOpen, openCats, setOp
       ))}</ul>;
     }
     const rules = all.filter((r) => r.category === key.slice(2));
-    if (rules.some((r) => r.section)) {
-      // Core rules read in book order, grouped by section.
-      const pg = (r: Rule) => parseFloat(r.section ? (index.pages.get(r.id) ?? '') : '') || 9999;
-      rules.sort((a, b) => (a.section ? 0 : 1) - (b.section ? 0 : 1) || pg(a) - pg(b));
-      const sections = new Map<string, Rule[]>();
-      rules.forEach((r) => sections.set(r.section ?? 'Other', [...(sections.get(r.section ?? 'Other') ?? []), r]));
-      return <>{[...sections.entries()].map(([sec, rs]) => <div key={sec}><h3 className="pad section-h">{sec}</h3>{rs.map(ruleRow)}</div>)}</>;
-    }
-    return <>{rules.sort((a, b) => a.name.localeCompare(b.name)).map(ruleRow)}</>;
+    return <RuleGroups rules={rules} index={index} bookId={bookId} row={ruleRow} />;
   };
 
   return (
@@ -130,4 +122,66 @@ function BrowsePane({ index, bookId, editionId, version, onOpen, openCats, setOp
       })}
     </div>
   );
+}
+
+// Browse groups inside one category. A rule's group is its section ("Legiones Astartes > World Eaters"), or else the
+// book that prints it, so nothing lands in a catch-all list. Core rulebook groups come first in page order; groups
+// that any army can use come next, then armies A-Z. A group with sub-groups ("A > B") opens to them.
+const FIRST = ['Core'];
+const GENERAL = ['Flyers', 'Zone Mortalis', 'Special rules and wargear'];
+const LAST = ['Other'];
+const BOOK_GROUP: [RegExp, string][] = [
+  [/^(?:Liber Astartes 3\.0|Liber Hereticus 3\.0|Traitor Legions) - ([^(]+?)\s*(?:\(|$)/, 'Legiones Astartes > $1'],
+  [/^(?:The )?Shattered Legions/, 'Legiones Astartes > Shattered Legions'],
+  [/^Legiones Astartes: Blackshields/, 'Legiones Astartes > Blackshields'],
+  [/^Liber Auxilia: Solar Auxilia/, 'Solar Auxilia'],
+  [/Imperialis Militia/, 'Imperialis Militia'],
+  [/Legiones Inductii/, 'Legiones Inductii'],
+  [/^Liber Custodes/, 'Legio Custodes'],
+  [/^Liber Mechanicum/, 'Mechanicum'],
+  [/^Liber Questoris/, 'Questoris Knights'],
+  [/Signus Cluster/, 'Signus Cluster'],
+  [/Isstvan V/, 'Isstvan V'],
+  [/Prospero Burns/, 'Prospero Burns'],
+];
+// The group a book's rules fall under when the rule has no group of its own: its army, or a short book name.
+export const bookGroup = (t: string) => {
+  for (const [re, to] of BOOK_GROUP) { const m = t.match(re); if (m) return t.replace(/^.*$/, () => to.replace('$1', (m[1] ?? '').trim())); }
+  return t.replace(/^Journal Tactica: (The )?/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+};
+
+interface Group { name: string; rules: Rule[]; subs: Map<string, Rule[]>; corePage: number; count: number }
+
+function RuleGroups({ rules, index, bookId, row }: { rules: Rule[]; index: EditionIndex; bookId?: string; row: (r: Rule) => JSX.Element }) {
+  const coreId = index.books[0]?.isCore ? index.books[0].id : undefined;
+  const order = new Map(index.books.map((b, i) => [b.id, i]));
+  const titles = new Map(index.books.map((b) => [b.id, b.title]));
+  const homeBook = (r: Rule) => Object.keys(index.bookPages.get(r.id) ?? {}).sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99))[0];
+  const corePage = (r: Rule) => parseFloat(coreId ? index.bookPages.get(r.id)?.[coreId] ?? '' : '') || 9999;
+  const label = (r: Rule) => r.section ?? (bookId ? 'Other' : bookGroup(titles.get(homeBook(r)) ?? 'Other'));
+  const byName = (a: Rule, b: Rule) => a.name.localeCompare(b.name);
+  const sortRules = (rs: Rule[]) => rs.sort((a, b) => corePage(a) - corePage(b) || byName(a, b));
+
+  const groups = new Map<string, Group>();
+  for (const r of rules) {
+    const [top, ...rest] = label(r).split(' > ');
+    const g: Group = groups.get(top) ?? { name: top, rules: [], subs: new Map(), corePage: 9999, count: 0 };
+    if (rest.length) g.subs.set(rest.join(' > '), [...(g.subs.get(rest.join(' > ')) ?? []), r]); else g.rules.push(r);
+    g.corePage = Math.min(g.corePage, corePage(r)); g.count++;
+    groups.set(top, g);
+  }
+  if (groups.size <= 1 && ![...groups.values()].some((g) => g.subs.size)) return <>{sortRules(rules).map(row)}</>;
+  const rank = (g: Group) => FIRST.includes(g.name) ? 0 : g.corePage < 9999 ? 1 : GENERAL.includes(g.name) ? 2 + GENERAL.indexOf(g.name) / 10 : LAST.includes(g.name) ? 4 : 3;
+  const list = [...groups.values()].sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? a.corePage - b.corePage : 0) || a.name.localeCompare(b.name));
+  return <>{list.map((g) => (
+    <details key={g.name} className="dd group-dd">
+      <summary><span>{g.name}</span><span className="tag">{g.count}</span></summary>
+      <div className="ddbody">
+        {sortRules(g.rules).map(row)}
+        {[...g.subs.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sub, rs]) => rs.length === 1 && g.subs.size > 3
+          ? <div key={sub} className="sub-one"><div className="dlabel">{sub}</div>{rs.map(row)}</div>
+          : <details key={sub} className="dd group-dd"><summary><span>{sub}</span><span className="tag">{rs.length}</span></summary><div className="ddbody">{sortRules(rs).map(row)}</div></details>)}
+      </div>
+    </details>
+  ))}</>;
 }

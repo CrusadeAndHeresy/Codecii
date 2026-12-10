@@ -29,3 +29,20 @@ describe.skipIf(!fs.existsSync(file))('full library', () => {
     }
   }, 300000);
 });
+
+describe.skipIf(!fs.existsSync(file))('reactions in the full library', () => {
+  it('splits Core / Advanced / Psychic, gives every reaction a group and keeps one entry per reaction', async () => {
+    const db = new LibraryDB('reactions-data');
+    const { books } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const b of books) await applyImport(db, planImport(b));
+    const ed = (await db.editions.toArray()).find((e) => e.name === '3.0')!.id;
+    const rs = (await db.rules.where('editionId').equals(ed).toArray()).filter((r) => /Reaction$/.test(r.category));
+    const names = (cat: string) => rs.filter((r) => r.category === cat).map((r) => r.name).sort();
+    expect(names('Core Reaction')).toEqual(['Overwatch', 'Reposition', 'Return Fire']);
+    expect(rs.filter((r) => !r.section)).toEqual([]);
+    expect(rs.filter((r) => /Shieldwall|Smokescreen/.test(r.name)).map((r) => r.name).sort()).toEqual(['Shieldwall!', 'Smokescreen']);
+    expect(rs.find((r) => r.name === 'Fortress of the Mind')?.section).toBe('Legiones Astartes > Thousand Sons');
+    expect(rs.find((r) => r.name === 'Kine Shield')?.category).toBe('Psychic Reaction');
+    expect(rs.find((r) => r.name === 'Battlelust')?.section).toBe('Daemons');
+  }, 300000);
+});
