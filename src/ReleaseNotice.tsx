@@ -19,13 +19,13 @@ export default function ReleaseNotice({ version, onLibrary }: { version: number;
 
   const todo = stale.length > 0 && (
     <>
-      <p><b>On this device:</b> re-import {stale.length === 1 ? 'this book' : `these ${stale.length} books`} from the latest files, so the fixes reach your library.</p>
+      <p><b>On this device:</b> update {stale.length === 1 ? 'this book' : `these ${stale.length} books`}: in Library &amp; import, tap <b>Get latest library</b>, then Import.</p>
       <ul className="rn-books">{stale.map((s) => <li key={s.id}>{s.title}{s.version ? ` v${s.version}` : ''}</li>)}</ul>
       <div className="row-btns">
         <button className="small-btn" onClick={onLibrary}>Go to Library &amp; import</button>
         {!isNew && <button className="small-btn" onClick={() => { pref.set('release.hide', RELEASE.version); setHidden(true); }}>Hide until next update</button>}
       </div>
-      {<p className="muted small">Everything still works with the books you have. Re-importing adds this update’s corrections.</p>}
+      {<p className="muted small">Everything still works with the books you have. Updating adds this release’s corrections.</p>}
     </>
   );
   if (!isNew) return <div className="release-notice small-notice">{todo}</div>;
