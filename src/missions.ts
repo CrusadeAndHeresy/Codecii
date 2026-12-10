@@ -29,6 +29,13 @@ export function missionTree(rules: Iterable<Rule>): MissionNode[] {
 export const pickOne = <T,>(xs: T[], random = Math.random): T | undefined => xs[Math.floor(random() * xs.length)];
 
 // Deployment map entries are found by name, so a map printed in one book serves missions from another.
+// A name can be both a mission and a map ("Breakthrough"): the Deployment Map entry wins.
 export function findMap(rules: Iterable<Rule>, name: string): MissionRef | undefined {
-  for (const r of rules) if (r.name === name && !r.faction) return { id: r.id, name: r.name };
+  let found: Rule | undefined;
+  for (const r of rules) {
+    if (r.name !== name || r.faction) continue;
+    if (/deployment map/i.test(r.category ?? '')) return { id: r.id, name: r.name };
+    found ??= r;
+  }
+  return found && { id: found.id, name: found.name };
 }
