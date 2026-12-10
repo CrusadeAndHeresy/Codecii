@@ -21,8 +21,10 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
     await db.images.where('sourceId').equals(plan.source.id).delete();
     if (plan.images.length) await db.images.bulkPut(plan.images);
 
-    for (const r of plan.rules) {
-      const old = await db.rules.get(r.id);
+    // one read and one write for all rules (a big book has hundreds), not one each
+    const olds = await db.rules.bulkGet(plan.rules.map((r) => r.id));
+    const mergedRules = plan.rules.map((r, i) => {
+      const old = olds[i];
       const merged: Rule = old
         ? {
             ...old,
@@ -39,18 +41,17 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
             updatedAt: r.updatedAt,
           }
         : r;
-      await db.rules.put(merged);
-    }
+      return merged;
+    });
+    await db.rules.bulkPut(mergedRules);
     await db.printings.bulkPut(plan.printings);
     await db.amendments.bulkPut(plan.amendments);
     // A unit or weapon two books both print keeps one record: the newest book's version. Books that print it the same are
     // remembered as also printing it; books that print it differently are kept as variants (see entityMerge).
     const sources = new Map((await db.sources.toArray()).map((x) => [x.id, x]));
-    const shared = [];
-    for (const e of plan.entities) {
-      const old = await db.entities.get(e.id);
-      shared.push(old ? combineReadings([e, ...readingsOf(old)], sources) ?? e : e);
-    }
+    const shared: Entity[] = [];
+    const oldEnts = await db.entities.bulkGet(plan.entities.map((e) => e.id));
+    plan.entities.forEach((e, i) => { const old = oldEnts[i]; shared.push(old ? combineReadings([e, ...readingsOf(old)], sources) ?? e : e); });
     await db.entities.bulkPut(shared);
     await db.editLog.add({
       at: Date.now(), recordType: 'source', recordId: plan.source.id, action: replacing ? 'reimport' : 'import',
@@ -284,9 +285,10 @@ export async function removeSource(db: LibraryDB, sourceId: string) {
     await db.images.where('sourceId').equals(sourceId).delete();
     await db.sources.delete(sourceId);
     if (src) {
-      for (const r of await db.rules.where('editionId').equals(src.editionId).toArray()) {
-        if ((await db.printings.where('ruleId').equals(r.id).count()) === 0) await db.rules.delete(r.id);
-      }
+      // rules with no printing left in any book go too: one pass over this edition, not a count per rule
+      const rules = await db.rules.where('editionId').equals(src.editionId).primaryKeys();
+      const printed = new Set((await db.printings.where('ruleId').anyOf(rules).toArray()).map((p) => p.ruleId));
+      await db.rules.bulkDelete(rules.filter((id) => !printed.has(id)));
     }
     await db.editLog.add({ at: Date.now(), recordType: 'source', recordId: sourceId, action: 'delete' });
   });
