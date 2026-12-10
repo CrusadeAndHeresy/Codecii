@@ -17,7 +17,11 @@ describe.skipIf(!fs.existsSync(`${dir}/hh3-zone-mortalis.json`))('missions from 
     const ix = await buildEditionIndex(db, ed);
     const tree = missionTree(ix.rules.values());
     const count = Object.fromEntries(tree.map((t) => [t.name, allMissions(t).length]));
-    expect(count).toEqual({ 'Imperium at War': 9, 'Zone Mortalis': 6, 'Mailed Fist': 4, 'The Steel Hand of Mars': 4, 'Core Rulebook': 3, 'The Forges of Saturn': 3, 'Isstvan V Dropsite Massacre': 1 });
+    expect(count).toEqual({ 'Imperium at War': 9, 'Clearance Protocol Missions': 6, 'Legendary Missions': 4, 'Leviathan Missions': 3, 'Relic Hunt Missions': 3, 'Core Missions': 3, 'Onslaught Missions': 2 });
+    const byName = (n: string) => tree.flatMap(allMissions).find((m) => m.name === n)!;
+    expect(byName('Sector Assault')).toMatchObject({ mapDefault: 'Configuration Primus', maps: ['Configuration Primus', 'Configuration Secundus', 'Configuration Tertius'] });
+    expect(byName('Crucial Supplies').maps).toHaveLength(6);
+    expect(byName('Salvage Site').maps).toEqual(['Relic Hunt Breakthrough']);
     for (const m of tree.flatMap(allMissions)) for (const n of m.maps ?? []) {
       const r = findMap(ix.rules.values(), n);
       expect(r && ix.rules.get(r.id)?.category, `${m.name} → ${n}`).toBe('Deployment Map');

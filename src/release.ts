@@ -6,7 +6,7 @@ export const RELEASE = {
   version: '0.9.5',
   notes: [
     'Maps and slot charts redrawn: clean, sharp in dark mode, and the library file is a third of the size. Zone Mortalis now has its deployment and sector maps.',
-    'Host a game: missions from every book you have, not only Imperium at War (Core Rulebook, Zone Mortalis, Mailed Fist, Forges of Saturn, Steel Hand of Mars, Isstvan V).',
+    'Host a game: missions from every book, grouped by type (Core, Imperium at War, Legendary, Clearance Protocol, Leviathan, Onslaught, Relic Hunt), each with its own deployment maps.',
     'Codecii now tells you when an update is out: tap Update now. It checks when you open the app and every 15 minutes.',
     'New Recruit and BattleScribe lists: upload the .json or .rosz file, or paste the copied text. Units come in exactly, with no extras.',
     'Praetor is no longer read as Praetorian Command Squad. Close names are offered, never picked for you.',
@@ -18,12 +18,12 @@ export const RELEASE = {
   ],
   // Books whose file was corrected: the revision a device needs. A copy with an older (or no) revision is flagged.
   books: {
-    'Age of Darkness Core Rulebook': '2026-12-10.2',
-    'Core Mission Pack: Imperium at War': '2026-12-10.2',
+    'Age of Darkness Core Rulebook': '2026-12-10.3',
+    'Core Mission Pack: Imperium at War': '2026-12-10.3',
     'Core Rulebook - Crusade Force Organisation Chart (p.284)': '2026-12-10.2',
-    'Journal Tactica: Mailed Fist': '2026-12-10.2',
-    'Journal Tactica: The Isstvan V Dropsite Massacre - Part One': '2026-12-10.2',
-    'Journal Tactica: The Steel Hand of Mars': '2026-12-10.2',
+    'Journal Tactica: Mailed Fist': '2026-12-10.3',
+    'Journal Tactica: The Isstvan V Dropsite Massacre - Part One': '2026-12-10.3',
+    'Journal Tactica: The Steel Hand of Mars': '2026-12-10.3',
     'Legacies of the Age of Darkness': '2026-12-08',
     'Liber Astartes - Special Rules': '2026-12-08',
     'Liber Astartes 3.0 - Blood Angels (Loyalist Legion Rules)': '2026-12-09.2',
@@ -41,9 +41,9 @@ export const RELEASE = {
     'Liber Hereticus 3.0 - Night Lords (Traitor Legion Rules)': '2026-12-09.2',
     'Liber Hereticus 3.0 - Sons of Horus (Traitor Legion Rules)': '2026-12-08',
     'Liber Hereticus 3.0 - World Eaters (Traitor Legion Rules)': '2026-12-08',
-    'The Forges of Saturn': '2026-12-10.2',
+    'The Forges of Saturn': '2026-12-10.3',
     'Traitor Legions - Alpha Legion (Liber / Traitor Legion Rules, pp.292-303)': '2026-12-09.2',
-    'Journal Tactica: Zone Mortalis (scan pages)': '2026-12-10.2',
+    'Journal Tactica: Zone Mortalis (scan pages)': '2026-12-10.3',
   } as Record<string, string>,
 };
 
