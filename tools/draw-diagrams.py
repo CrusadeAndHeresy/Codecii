@@ -72,7 +72,7 @@ def edge_text(text, side):
     return f'<text x="{x}" y="{y}" font-size="11" text-anchor="middle" fill="{MUTED}" transform="rotate(90 {x} {y})">{esc(text)}</text>'
 
 def board(w, h):
-    """Set the board size in inches before drawing a map (72 x 48 is the usual table; Zone Mortalis boards are smaller)."""
+    """Set the board size in inches before drawing a map (72 x 48 for standard games, 48 x 36 for Zone Mortalis)."""
     BOARD[:] = [w, h]
 
 def map_svg(title, body, edges=()):
