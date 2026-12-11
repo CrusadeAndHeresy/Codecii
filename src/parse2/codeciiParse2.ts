@@ -83,7 +83,7 @@ rules: {"name", "category": one of ${CATEGORIES.map((c) => `"${c}"`).join(', ')}
   "continued": true if it runs over a page}
 
 entities: one per unit, weapon or piece of wargear (also small items such as a narthecium or a jetbike):
- unit: {"name", "type": "unit", "faction", "role": battlefield role from the icon or text, "unitType", "subTypes": [],
+ unit: {"name", "type": "unit", "faction", "role": battlefield role from the icon or text, "roleIcon": [x0, y0, x1, y1] the round battlefield role badge by the unit's name, as fractions of the page picture, or null, "unitType", "subTypes": [],
   "composition": as printed, "cost": {"base": points for the unit as it comes, "models": number of models it comes with, "extra": [{"model", "points": each, "max": how many more}]},
   "profiles": [{"names": [model names exactly as printed], "stats": {label: value as printed}, "unitType", "subTypes": [], "rules": [], "wargear": []}],
   "rules": [unit special rules as printed with values], "wargear": [what the unit carries as it comes],
@@ -136,7 +136,7 @@ export function mergePages(pages, sheet) {
     }
     for (const e0 of arr(p.entities)) {
       if (!e0?.name || !e0.type) continue;
-      const e = { ...e0, name: fix(e0.name), page: e0.page ?? page, wargear: arr(e0.wargear).map(fix), rules: arr(e0.rules).map(fix),
+      const e = { ...e0, name: fix(e0.name), page: e0.page ?? page, ...(e0.roleIcon ? { roleIcon: { box: e0.roleIcon, pdfPage: p.pdfPage } } : {}), wargear: arr(e0.wargear).map(fix), rules: arr(e0.rules).map(fix),
         profiles: arr(e0.profiles).map((p) => ({ ...p, wargear: arr(p.wargear).map(fix), rules: arr(p.rules).map(fix) })),
         options: arr(e0.options).map((o) => ({ ...o, replaces: arr(o.replaces).map(fix), choices: arr(o.choices).map((c) => (c.list ? { ...c, list: fix(c.list) } : { ...c, name: fix(c.name) })) })) };
       const k = `${entKey(e.name)}|${e.type}`, was = ents.get(k);
@@ -392,6 +392,10 @@ export function mergeModes(m) {
     const mm = e.type === 'weapon' && MODE.exec(e.name);
     if (mm) groups.set(key(mm[1]), [...(groups.get(key(mm[1])) ?? []), { e, base: mm[1], mode: mm[2] }]);
   }
+  // "Plasma Pistol - Sustained" and "Plasma Pistol - Maximal" read as two entries: modes of one weapon when two or more share the name
+  const dash = new Map();
+  for (const e of m.entities) { const d = e.type === 'weapon' && /^(.*\S)\s+-\s+(\S.*)$/.exec(e.name); if (d) dash.set(key(d[1]), [...(dash.get(key(d[1])) ?? []), { e, base: d[1], mode: d[2] }]); }
+  for (const [k, g] of dash) if (g.length > 1 && !groups.has(k)) groups.set(k, g);
   const drop = new Set(), add = [], rename = new Map(), partial = [];
   for (const [k, g] of groups) {
     const plain = m.entities.find((e) => e.type === 'weapon' && norm(e.name) === norm(g[0].base) && !g.some((x) => x.e === e));
@@ -452,4 +456,16 @@ export function applyFound(m, found) {
     if (!l.items.some((i) => key(i.name) === key(e.name))) l.items.push({ name: e.name, points: x.points ?? null });
   }
   return { m: { ...m, entities: out, lists }, added, renamed: [...same].map(([a, b]) => `${a} → ${b}`), elsewhere: arr(found?.elsewhere) };
+}
+
+// A detachment that names the only units its slots take ("Retinue slots may only take Raptora Cadre") settles those units' roles.
+export function rolesFromSlots(m) {
+  const fixes = [];
+  for (const r of m.rules) for (const sl of arr(r.detachment?.slots)) for (const n of arr(sl.only)) {
+    const u = m.entities.find((e) => e.type === 'unit' && key(e.name) === key(n));
+    if (!u || !sl.role || key(u.role ?? '') === key(sl.role)) continue;
+    fixes.push(`${u.name}: ${u.role ? `read as ${u.role}, but` : 'no role read;'} ${r.name}'s ${sl.role} slots take only it, so ${sl.role}.`);
+    u.role = sl.role;
+  }
+  return fixes;
 }

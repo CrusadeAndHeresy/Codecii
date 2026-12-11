@@ -183,3 +183,22 @@ export async function checkCharts(m, { icons, renderPage, names = {} }) {
   for (const c of pages.values()) c.width = c.height = 0;
   return { m, fixes };
 }
+
+// The role badge printed by each unit's name, read by its shape the same way.
+export async function checkUnitRoles(m, { icons, renderPage }) {
+  const fixes = [];
+  const units = m.entities.filter((e) => e.type === 'unit' && e.roleIcon?.box && e.roleIcon.pdfPage);
+  if (!units.length) return { m, fixes };
+  const masks = await iconMasks(icons), pages = new Map();
+  for (const u of units) {
+    const n = u.roleIcon.pdfPage;
+    if (!pages.has(n)) pages.set(n, await renderPage(n));
+    const seen = readBadge(pages.get(n), u.roleIcon.box);
+    const best = seen && bestRole(seen, masks, roleKey(u.role ?? ''));
+    if (!best) continue;
+    const name = ROLE_KEYS[best.key];
+    if (name && roleKey(u.role ?? '') !== best.key) { fixes.push(`${u.name}: read as ${u.role ?? 'no role'}, the badge is ${name}${best.sure ? '' : ' (close call: check it)'}.`); u.role = name; }
+  }
+  for (const c of pages.values()) c.width = c.height = 0;
+  return { m, fixes };
+}
