@@ -277,7 +277,7 @@ export async function listPrintedDifferently(db: LibraryDB, editionId: string) {
 
 // Removes one book. Rules that no longer have a printing anywhere are removed with it.
 export async function removeSource(db: LibraryDB, sourceId: string) {
-  await db.transaction('rw', [db.sources, db.rules, db.printings, db.amendments, db.entities, db.images, db.editLog], async () => {
+  await db.transaction('rw', [db.editions, db.sources, db.rules, db.printings, db.amendments, db.entities, db.images, db.editLog], async () => {
     const src = await db.sources.get(sourceId);
     if (src) await dropReadings(db, src.editionId, sourceId);
     await db.printings.where('sourceId').equals(sourceId).delete();
@@ -289,6 +289,8 @@ export async function removeSource(db: LibraryDB, sourceId: string) {
       const rules = await db.rules.where('editionId').equals(src.editionId).primaryKeys();
       const printed = new Set((await db.printings.where('ruleId').anyOf(rules).toArray()).map((p) => p.ruleId));
       await db.rules.bulkDelete(rules.filter((id) => !printed.has(id)));
+      // an edition left with no books goes too, so pickers don't offer an empty one
+      if (!(await db.sources.where('editionId').equals(src.editionId).count())) await db.editions.delete(src.editionId);
     }
     await db.editLog.add({ at: Date.now(), recordType: 'source', recordId: sourceId, action: 'delete' });
   });

@@ -10,13 +10,15 @@ export interface Picked { file: ImportFile; name: string; fromLibrary: boolean }
 const editionOf = (f: ImportFile) => ids.edition(ids.system(f.system?.name ?? ''), f.edition?.name ?? '');
 export const sourceIdOf = (f: ImportFile) => ids.source(editionOf(f), f.source?.title ?? '', f.source?.version);
 
-// Older copies a book says it takes over from: a version of the same title ("1.0", "" for none), or another title.
+// Older copies a book says it takes over from: a version of the same title ("1.0", "" for none), or another title,
+// or the same book filed under another edition of the game by mistake ({ title, version, edition: "2.0" }).
 export function replacedIds(f: ImportFile): string[] {
   const list = f.source?.replaces;
   if (!Array.isArray(list)) return [];
+  const sys = ids.system(f.system?.name ?? '');
   return list.map((r) => (typeof r === 'string'
     ? ids.source(editionOf(f), f.source.title ?? '', r || undefined)
-    : ids.source(editionOf(f), r.title, r.version || undefined)))
+    : ids.source(r.edition ? ids.edition(sys, r.edition) : editionOf(f), r.title, r.version || undefined)))
     .filter((id) => id !== sourceIdOf(f));
 }
 

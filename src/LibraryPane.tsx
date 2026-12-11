@@ -215,7 +215,7 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
       {imp.review}
       {!data.systems.length && <AddonRows editionId={null} sources={[]} busy={imp.busy} add={addAddon} />}
       {data.systems.map((sys) => {
-        const eds = data.editions.filter((e) => e.systemId === sys.id).sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+        const eds = data.editions.filter((e) => e.systemId === sys.id && data.sources.some((s) => s.editionId === e.id)).sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
         const n = data.sources.filter((s) => eds.some((e) => e.id === s.editionId)).length;
         return (
           <details key={sys.id} className="lib-sys" open>
