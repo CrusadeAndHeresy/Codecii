@@ -56,6 +56,11 @@ mounts, plurals and "(X only)" handled), with one Claude look-up for whatever is
 own role badges are drawn in house style. The base army is a Quartermaster list (public/addbook/qm, used to match names) or
 none; only the Anathema Psykana template (Chris Curtis, used with permission) can be exported as a changed .qmtemplate.
 
+## Withdrawing a book
+
+A library file can list books taken out of it: `"withdrawn": [{ "title": "Additional Rules: Warsmith Dominus" }]`
+(an `edition` narrows it). Get latest library removes a withdrawn book from the device and says so.
+
 ## Add-ons
 
 Optional books, such as fan-made armies (the Orks army list, Legacies of the Silent Sisterhood), ride in the one

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { db } from './db';
 import type { Edition, GameSystem, Source } from './model';
 import { csvToImport, FORMAT, planImport, type ImportFile, type ImportPlan } from './importer';
-import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bundle';
-import { applyImport, listPrintedDifferently, removeSource, removeSystem } from './store';
+import { BUNDLE_FORMAT, combine, libraryFile, unpack, withdrawnIn, type Picked } from './bundle';
+import { applyImport, listPrintedDifferently, removeSource, removeSystem, removeWithdrawn } from './store';
 import { keepStorage } from './backup';
 import { srcLabel } from './common';
 import { supabase } from './auth';
@@ -17,7 +17,7 @@ type Staged = { name: string; plan?: ImportPlan; file?: ImportFile; exists: bool
 const kb = (chars: number) => Math.round(chars / 1024);
 
 // File picking and review for imports; the chooser button can be placed anywhere, the review list goes once.
-function useImport(onDone: (editionId: string) => void) {
+function useImport(onDone: (editionId: string) => void, onChange?: () => void) {
   const [staged, setStaged] = useState<Staged[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -112,7 +112,11 @@ function useImport(onDone: (editionId: string) => void) {
     try {
       const { data, error } = await supabase.storage.from(LATEST.bucket).download(LATEST.file);
       if (error || !data) throw error ?? new Error('no file');
-      await read([new File([data], 'Latest library')], (p) => pickFromLibrary(p, { allowAddons: true, only }));
+      const text = await data.text();
+      // books the library has withdrawn come off this device first
+      const gone = await removeWithdrawn(db, withdrawnIn(JSON.parse(text)));
+      await read([new File([text], 'Latest library')], (p) => pickFromLibrary(p, { allowAddons: true, only }));
+      if (gone.length) { setResult(`Removed from this device, as the library has withdrawn ${gone.length === 1 ? 'it' : 'them'} for now: ${gone.join(', ')}.`); onChange?.(); }
     } catch {
       setResult('Couldn’t get the latest library. Check you’re signed in and online, then try again.');
     } finally { setReading(false); }
@@ -181,7 +185,7 @@ function useImport(onDone: (editionId: string) => void) {
 }
 
 export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { onChange: () => void; version: number; onDone: (editionId: string) => void; onErased: () => void; onOpen: (editionId: string, nav: string) => void }) {
-  const imp = useImport(onDone);
+  const imp = useImport(onDone, onChange);
   const [data, setData] = useState<{ systems: GameSystem[]; editions: Edition[]; sources: Source[]; counts: Map<string, number> }>();
   const [confirm, setConfirm] = useState<string>();
   const [flags, setFlags] = useState<Record<string, Awaited<ReturnType<typeof listPrintedDifferently>>>>({});
