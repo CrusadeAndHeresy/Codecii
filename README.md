@@ -56,14 +56,14 @@ mounts, plurals and "(X only)" handled), with one Claude look-up for whatever is
 own role badges are drawn in house style. The base army is a Quartermaster list (public/addbook/qm, used to match names) or
 none; only the Anathema Psykana template (Chris Curtis, used with permission) can be exported as a changed .qmtemplate.
 
-## Add-ons (owner only for now)
+## Add-ons
 
 Optional books, such as fan-made armies (the Orks army list, Legacies of the Silent Sisterhood), ride in the one
 library file with `"addon": { "type": "fan" | "official", "name": author }` in their `source`. Get latest library brings
 in the core books and only the add-ons a device has chosen. Library → Add-ons lists what the library offers, with Add
-(stages just that book) and Remove. The choice is kept on each device. Others don't see add-ons yet.
+(stages just that book) and Remove. The choice is kept on each device.
 
-## Quartermaster lists (owner only for now)
+## Quartermaster lists
 Army reads `.qmlist` files exactly (src/quartermaster.ts): units, model counts, wargear and points come from the file, with
 names written the way list apps print them. The owner gets a check on the army page: units matched, wargear matched only by
 a close name, and wargear not in the library. Quartermaster's Horus Heresy 3.0 templates have their own authors; the Anathema Psykana template used for exports is by Chris Curtis, used with permission.

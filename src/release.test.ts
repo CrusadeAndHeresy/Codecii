@@ -9,7 +9,7 @@ describe('what a device needs after a release', () => {
     expect(out.map((s) => s.title)).toEqual([t]);
     expect(staleBooks([src(t, '2099-01-01')])).toEqual([]);
   });
-  // A fourth number (0.9.7.5 onwards) marks an owner-only build: it shows no release notice, so RELEASE stays on 0.9.7.
+  // A fourth number (0.9.7.5 onwards) marks an owner-only build: it shows no release notice, so RELEASE keeps the last release.
   it('the version matches package.json', async () => {
     const pkg = await import('../package.json');
     expect(RELEASE.version).toBe(pkg.version.split('.').slice(0, 3).join('.'));

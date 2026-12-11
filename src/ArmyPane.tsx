@@ -82,7 +82,7 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
   return (
     <div className="pad">
       <h2>Armies</h2>
-      <p className="muted">Add your army list. It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
+      <p className="muted">Add your army list: a PDF, screenshots, or a Quartermaster list (.qmlist, read exactly). It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
       <label className={`file-btn${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Upload a list'}
         <input type="file" multiple disabled={busy}
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void run(async () => finish(await readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name)); }} />
