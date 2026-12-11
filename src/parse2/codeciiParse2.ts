@@ -79,7 +79,7 @@ rules: {"name", "category": one of ${CATEGORIES.map((c) => `"${c}"`).join(', ')}
   "summary": the complete effect in your own words with every number, condition and exception (never copy the book's sentences), "fullText": "",
   "faction", "related": [rules it names], "limits": {"perArmy": number or null, "attachesTo": what it may join or null, "replaces": what it replaces or null, "onlyIf": condition or null},
   "detachment": for a detachment only: {"slots": [{"role", "count", "only": [unit names allowed, or empty]}], "unlockedBy": [unit names], "replaces": text or null,
-    "chart": {"rows": [[{"role": the role the badge shows, "prime": true if it is a Prime slot}]]} the slot badges in the printed chart, row by row, left to right},
+    "chart": {"rows": [[{"role": the role the badge shows, "prime": true if it is a Prime slot (spikes round the badge), "box": [x0, y0, x1, y1] the badge alone, spikes included, as fractions of the page picture's width and height}]]} the slot badges in the printed chart, row by row, left to right},
   "continued": true if it runs over a page}
 
 entities: one per unit, weapon or piece of wargear (also small items such as a narthecium or a jetbike):
@@ -129,6 +129,7 @@ export function mergePages(pages, sheet) {
     for (const r0 of arr(p.rules)) {
       if (!r0?.name) continue;
       const r = { ...r0, name: fix(r0.name), page: r0.page ?? page };
+      if (r.detachment?.chart) r.detachment = { ...r.detachment, chart: { ...r.detachment.chart, pdfPage: p.pdfPage } }; // badges are checked on this page later
       const k = key(r.name), was = rules.get(k);
       if (!was) rules.set(k, r);
       else rules.set(k, { ...was, ...clean(r), summary: [was.summary, r.summary].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' '), related: union(was.related, r.related), page: was.page });
