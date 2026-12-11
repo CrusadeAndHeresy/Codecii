@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { db } from './db';
 import type { Edition, GameSystem } from './model';
 import { buildEditionIndex, type EditionIndex } from './search';
@@ -17,8 +17,10 @@ import { EntityCard } from './EntityCard';
 import { ComboView } from './ComboView';
 import { LibraryPane } from './LibraryPane';
 import { AboutPane } from './AboutPane';
+// Owner only; its code loads when it is opened, so nobody else downloads it.
+const AddBook = lazy(() => import('./AddBook'));
 
-type Tab = 'army' | 'game' | 'search' | 'library' | 'about';
+type Tab = 'army' | 'game' | 'search' | 'library' | 'about' | 'addbook';
 // Navigation (see Nav): "r:<ruleId>", "e:<entityId>", "c:tray" (rules together from the tray), "c:<TrayRef>" (one item's rules together)
 
 
@@ -118,7 +120,8 @@ export default function App() {
       )}
       {tab === 'library' && <LibraryPane onChange={bump} version={version} onDone={(edId) => { setEditionId(edId); bump(); }} onErased={() => { setTray([]); setStack([]); bump(); }}
         onOpen={(edId, n) => { setEditionId(edId); setTab('search'); openFresh(n); }} />}
-      {tab === 'about' && <AboutPane onErased={() => { setTray([]); setStack([]); bump(); }} />}
+      {tab === 'about' && <AboutPane onErased={() => { setTray([]); setStack([]); bump(); }} onAddBook={() => setTab('addbook')} />}
+      {tab === 'addbook' && <Suspense fallback={<div className="empty">Loading…</div>}><AddBook onBack={() => setTab('about')} /></Suspense>}
     </>
   );
   const onRules = tab === 'search' || tab === 'army' || tab === 'game';

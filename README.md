@@ -40,3 +40,12 @@ it in the app under About. The app asks `codecii_my_role()` whether an account i
 
 supabase/migrations/0001_library.sql: private per-user tables with row-level security and a private page-images bucket.
 Rules text is your own transcription of books you own: never make these tables public.
+
+## Add a book (owner only)
+About > Add a book. Set the limits (largest file size, lowest readable DPI, black and white); the resolution is worked out
+from them. The PDF is compressed on the device (pdf.js + pdf-lib + Tesseract, see src/pdfCompressor.ts) and keeps a
+searchable text layer, then goes to the private `codecii-sources` bucket with a row in `cdc_source_files`
+(supabase/migrations/0005_source_files.sql). Parse sends chosen pages to Claude through the `codecii-parse` edge function
+(supabase/functions/codecii-parse, needs the `ANTHROPIC_API_KEY` secret) and saves the merged rules-library/v1 file beside
+the PDF, checked with the importer. A fourth version number (0.9.7.5) marks an owner-only build with no release notice.
+

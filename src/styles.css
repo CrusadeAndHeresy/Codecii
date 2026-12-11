@@ -404,3 +404,24 @@ details.intro[open] > summary::before { content: '▾ '; }
 details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
 .sub-one { margin: 8px 0 4px; }
 .sub-one .dlabel { margin: 0 0 2px 2px; }
+
+/* Add a book (owner only) */
+.addbook label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); margin: 8px 0 0; }
+.addbook input:not([type=checkbox]):not([type=file]), .addbook select { min-height: 44px; padding: 8px 10px; font-size: 1rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.addbook .file-btn { margin: 4px 0 4px; max-width: 100%; overflow-wrap: anywhere; }
+.ab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.ab-full { grid-column: 1 / -1; }
+.addbook .ab-check { flex-direction: row; align-items: center; gap: 10px; color: var(--text); min-height: 44px; }
+.ab-check input { width: 20px; height: 20px; }
+.ab-dpi { font-size: 2.6rem; font-weight: 700; line-height: 1; margin: 4px 0 !important; }
+.ab-dpi small { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.warnline { border-left-color: var(--warn-line); color: var(--text); }
+.ab-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(12px, 1fr)); gap: 3px; margin: 12px 0 6px; }
+.ab-strip i { display: block; aspect-ratio: 3 / 4; border-radius: 2px; background: var(--line); }
+.ab-strip i.n { background: var(--gold); } .ab-strip i.s { background: var(--exp); } .ab-strip i.f { background: #6cc08b; } .ab-strip i.e { background: var(--muted); } .ab-strip i.x { background: var(--err-line); }
+.ab-strip i.now { outline: 2px solid var(--text); outline-offset: 1px; }
+.ab-ok { color: #6cc08b; } .ab-bad { color: var(--err-line); }
+.ab-issues { font-size: .85rem; color: var(--muted); padding-left: 18px; max-height: 260px; overflow: auto; }
+.ab-book { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ab-book .row-btns { margin: 0; }
+@media (max-width: 420px) { .ab-grid { grid-template-columns: minmax(0, 1fr); } }

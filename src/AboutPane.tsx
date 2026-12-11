@@ -7,7 +7,7 @@ import { myRole, signOut } from './auth';
 import { getTheme, setTheme, type Theme } from './theme';
 
 
-export function AboutPane({ onErased }: { onErased: () => void }) {
+export function AboutPane({ onErased, onAddBook }: { onErased: () => void; onAddBook?: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="pad">
@@ -17,6 +17,13 @@ export function AboutPane({ onErased }: { onErased: () => void }) {
       <InstallHint />
       <p className="muted small">Stored on this device and works offline. Your transcribed rules text is for your own use; it isn't shared.</p>
       {myRole() === 'owner' && <Invites />}
+      {myRole() === 'owner' && onAddBook && (
+        <section>
+          <h3>Add a book</h3>
+          <p className="muted small">Compress a rulebook PDF, keep it in private storage and have Claude read it into a book file. Only you see this.</p>
+          <button className="small-btn" onClick={onAddBook}>Add a book</button>
+        </section>
+      )}
       <section>
         <h3>Account</h3>
         <button className="small-btn" onClick={() => { void signOut(); }}>Sign out</button>
