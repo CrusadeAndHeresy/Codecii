@@ -444,3 +444,15 @@ details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
 .ab-pics figure { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
 .ab-pics img { display: block; width: 100%; height: auto; }
 .ab-pics figcaption { font-size: .75rem; color: #333; padding: 4px 6px; }
+
+/* Library: each game a fold-out, editions newest first, core and official books then add-ons */
+.lib-sys { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; margin: 14px 0; }
+.lib-sys > summary, .lib-ed > summary { list-style: none; cursor: pointer; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lib-sys > summary::-webkit-details-marker, .lib-ed > summary::-webkit-details-marker { display: none; }
+.lib-sys > summary::after, .lib-ed > summary::after { content: '▾'; color: var(--muted); margin-left: auto; padding-left: 8px; }
+.lib-sys:not([open]) > summary::after, .lib-ed:not([open]) > summary::after { content: '▸'; }
+.lib-sys > summary .lib-name { font-weight: 700; font-size: 1.05rem; }
+.lib-ed { border-top: 1px solid var(--line); }
+.lib-ed > summary { font-weight: 600; }
+.lib-h { margin: 6px 0 2px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lib-remove { border-top: 1px solid var(--line); padding: 8px 0; }

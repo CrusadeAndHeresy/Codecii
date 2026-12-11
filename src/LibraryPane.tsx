@@ -6,7 +6,7 @@ import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bund
 import { applyImport, listPrintedDifferently, removeSource, removeSystem } from './store';
 import { keepStorage } from './backup';
 import { srcLabel } from './common';
-import { myRole, supabase } from './auth';
+import { supabase } from './auth';
 import { chosenAddons, knownAddons, pickFromLibrary, setAddonChosen } from './addons';
 
 // The shared library lives in a private bucket that only people let into Codecii can read.
@@ -112,7 +112,7 @@ function useImport(onDone: (editionId: string) => void) {
     try {
       const { data, error } = await supabase.storage.from(LATEST.bucket).download(LATEST.file);
       if (error || !data) throw error ?? new Error('no file');
-      await read([new File([data], 'Latest library')], (p) => pickFromLibrary(p, { allowAddons: myRole() === 'owner', only }));
+      await read([new File([data], 'Latest library')], (p) => pickFromLibrary(p, { allowAddons: true, only }));
     } catch {
       setResult('Couldn’t get the latest library. Check you’re signed in and online, then try again.');
     } finally { setReading(false); }
@@ -200,75 +200,85 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
       ? <span className="btns"><button className="small-btn danger" onClick={async () => { await run(); setConfirm(undefined); }}>{ask}</button><button className="small-btn" onClick={() => setConfirm(undefined)}>{keep}</button></span>
       : <button className="small-btn" onClick={() => setConfirm(key)}>{label}</button>
   );
+  const row = (s: Source) => (
+    <li key={s.id} className="src-row">
+      <span className="src-text"><span>{srcLabel(s)}</span><span className="muted small">{s.addon ? `${s.addon.type === 'fan' ? 'Fan-made' : 'Official'} add-on${s.addon.name ? ` by ${s.addon.name}` : ''}` : `${s.kind}${s.isCore ? ' · core' : ''}`} · {s.published} · {data.counts.get(s.id) ?? 0} entries</span></span>
+      {confirmRow(`src:${s.id}`, 'Remove', async () => { if (s.addon) setAddonChosen(s.id, false); await removeSource(db, s.id); onChange(); })}
+    </li>
+  );
+  const addAddon = (id: string) => { setAddonChosen(id, true); imp.getLatest(id); };
   return (
     <div className="pad">
       <h2>Library</h2>
       {!data.systems.length && <p className="muted">Nothing here yet. Choose one or more rules files (JSON or CSV). Each file replaces only its own source.</p>}
       <div className="import-top">{imp.latest()}{imp.chooser()}</div>
       {imp.review}
-      {myRole() === 'owner' && <Addons sources={data.sources} busy={imp.busy} add={(id) => { setAddonChosen(id, true); imp.getLatest(id); }}
-        remove={async (id) => { setAddonChosen(id, false); if (data.sources.some((s) => s.id === id)) await removeSource(db, id); onChange(); }} />}
-      {data.systems.map((sys) => (
-        <section key={sys.id}>
-          <div className="src-row"><h3>{sys.name}</h3>
-            {confirmRow(`sys:${sys.id}`, 'Remove game', async () => { await removeSystem(db, sys.id); onErased(); }, 'Delete game')}
-          </div>
-          {confirm === `sys:${sys.id}` && <p className="muted small">Deletes {sys.name} and every book in it from this device.</p>}
-          {data.editions.filter((e) => e.systemId === sys.id).map((ed) => (
-            <div key={ed.id} className="edition"><div className="muted">Edition {ed.name}</div>
-              <ul className="plain">{data.sources.filter((s) => s.editionId === ed.id).sort((a, b) => a.published.localeCompare(b.published)).map((s) => (
-                <li key={s.id} className="src-row">
-                  <span className="src-text"><span>{srcLabel(s)}</span><span className="muted small">{s.kind}{s.isCore ? ' · core' : ''}{s.addon ? ` · ${s.addon.type === 'fan' ? 'fan-made' : 'official'} add-on${s.addon.name ? ` by ${s.addon.name}` : ''}` : ''} · {s.published} · {data.counts.get(s.id) ?? 0} entries</span></span>
-                  {confirmRow(`src:${s.id}`, 'Remove', async () => { await removeSource(db, s.id); onChange(); })}
-                </li>
-              ))}</ul>
-              {!!flags[ed.id]?.length && (
-                <details className="dd">
-                  <summary>{flags[ed.id].length} unit{flags[ed.id].length > 1 ? 's' : ''} / wargear printed differently in different books</summary>
-                  <div className="ddbody">
-                    <p className="small-text">The newest book’s version is shown. Tap one to compare and decide whether the data needs correcting.</p>
-                    <ul className="plain">{flags[ed.id].map((f) => (
-                      <li key={f.id} className="src-row">
-                        <button className="link inline" onClick={() => onOpen(ed.id, 'e:' + f.id)}>{f.name} ›</button>
-                        <span className="muted small">{f.shown} vs {f.others.join(', ')}</span>
-                      </li>
-                    ))}</ul>
-                  </div>
+      {!data.systems.length && <AddonRows editionId={null} sources={[]} busy={imp.busy} add={addAddon} />}
+      {data.systems.map((sys) => {
+        const eds = data.editions.filter((e) => e.systemId === sys.id).sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+        const n = data.sources.filter((s) => eds.some((e) => e.id === s.editionId)).length;
+        return (
+          <details key={sys.id} className="lib-sys" open>
+            <summary><span className="lib-name">{sys.name}</span><span className="muted small">{eds.length} edition{eds.length === 1 ? '' : 's'} · {n} book{n === 1 ? '' : 's'}</span></summary>
+            {eds.map((ed, i) => {
+              const books = data.sources.filter((s) => s.editionId === ed.id);
+              const core = books.filter((s) => !s.addon).sort((a, b) => Number(b.isCore) - Number(a.isCore) || a.published.localeCompare(b.published));
+              const addons = books.filter((s) => s.addon);
+              return (
+                <details key={ed.id} className="lib-ed" open={i === 0}>
+                  <summary><span>Edition {ed.name}</span><span className="muted small">{core.length} book{core.length === 1 ? '' : 's'}{addons.length ? ` · ${addons.length} add-on${addons.length === 1 ? '' : 's'}` : ''}</span></summary>
+                  <h4 className="lib-h">Core and official books</h4>
+                  {!core.length && <p className="muted small">None on this device.</p>}
+                  <ul className="plain">{core.map((s) => row(s))}</ul>
+                  <h4 className="lib-h">Add-ons</h4>
+                  <AddonRows editionId={ed.id} sources={addons} busy={imp.busy} add={addAddon} row={row} />
+                  {!!flags[ed.id]?.length && (
+                    <details className="dd">
+                      <summary>{flags[ed.id].length} unit{flags[ed.id].length > 1 ? 's' : ''} / wargear printed differently in different books</summary>
+                      <div className="ddbody">
+                        <p className="small-text">The newest book’s version is shown. Tap one to compare and decide whether the data needs correcting.</p>
+                        <ul className="plain">{flags[ed.id].map((f) => (
+                          <li key={f.id} className="src-row">
+                            <button className="link inline" onClick={() => onOpen(ed.id, 'e:' + f.id)}>{f.name} ›</button>
+                            <span className="muted small">{f.shown} vs {f.others.join(', ')}</span>
+                          </li>
+                        ))}</ul>
+                      </div>
+                    </details>
+                  )}
                 </details>
-              )}
+              );
+            })}
+            <div className="src-row lib-remove">
+              <span className="muted small">{confirm === `sys:${sys.id}` ? `Deletes ${sys.name} and every book in it from this device.` : ''}</span>
+              {confirmRow(`sys:${sys.id}`, 'Remove game', async () => { await removeSystem(db, sys.id); onErased(); }, 'Delete game')}
             </div>
-          ))}
-        </section>
-      ))}
+          </details>
+        );
+      })}
       {data.systems.length > 0 && <div className="import-top">{imp.latest()}{imp.chooser()}</div>}
     </div>
   );
 }
 
-// Optional books from the library file. Owner only while it's tried out.
-function Addons({ sources, busy, add, remove }: { sources: Source[]; busy: boolean; add: (id: string) => void; remove: (id: string) => Promise<void> }) {
-  const [, redraw] = useState(0);
-  const [confirm, setConfirm] = useState<string>();
-  const known = knownAddons(), chosen = chosenAddons();
-  const installed = sources.filter((s) => s.addon);
-  const rows = [...known.map((k) => ({ ...k, here: installed.some((s) => s.id === k.id) })),
-    ...installed.filter((s) => !known.some((k) => k.id === s.id)).map((s) => ({ id: s.id, title: s.title, version: s.version, type: s.addon!.type, name: s.addon!.name, published: s.published, kb: 0, summary: 'imported from a file', here: true }))];
+// An edition's add-ons: the ones on this device, then the ones the library offers that this device hasn't added.
+function AddonRows({ editionId, sources, busy, add, row }: { editionId: string | null; sources: Source[]; busy: boolean; add: (id: string) => void; row?: (s: Source) => JSX.Element }) {
+  const chosen = chosenAddons();
+  const offered = knownAddons().filter((k) => (editionId ? k.id.startsWith(`${editionId}/`) : true) && !sources.some((s) => s.id === k.id));
+  if (!editionId && !offered.length) return null;
   return (
-    <section className="addons">
-      <h3>Add-ons</h3>
-      <p className="muted small">Optional books in the library, such as fan-made armies. This device has only the ones you add; Get latest library keeps them up to date.</p>
-      {!rows.length && <p className="muted small">No add-ons seen yet. Tap Get latest library to see what's offered.</p>}
-      <ul className="plain">{rows.map((r) => (
-        <li key={r.id} className="src-row">
-          <span className="src-text"><span>{r.title}{r.version ? ` v${r.version}` : ''}</span>
-            <span className="muted small">{r.type === 'fan' ? 'Fan-made' : 'Official'}{r.name ? ` by ${r.name}` : ''}{r.summary ? ` · ${r.summary}` : ''}{r.kb ? ` · ${r.kb >= 1024 ? `${(r.kb / 1024).toFixed(1)} MB` : `${r.kb} KB`}` : ''}{!r.here && chosen.has(r.id) ? ' · chosen, not imported yet' : ''}</span></span>
-          {r.here
-            ? (confirm === r.id
-              ? <span className="btns"><button className="small-btn danger" onClick={async () => { await remove(r.id); setConfirm(undefined); redraw((n) => n + 1); }}>Remove</button><button className="small-btn" onClick={() => setConfirm(undefined)}>Keep</button></span>
-              : <button className="small-btn" onClick={() => setConfirm(r.id)}>Remove</button>)
-            : <button className="small-btn" disabled={busy} onClick={() => add(r.id)}>Add</button>}
-        </li>
-      ))}</ul>
-    </section>
+    <>
+      {!sources.length && !offered.length && <p className="muted small">None yet. Optional books such as fan-made armies show here after Get latest library.</p>}
+      <ul className="plain">
+        {row && sources.map((s) => row(s))}
+        {offered.map((k) => (
+          <li key={k.id} className="src-row">
+            <span className="src-text"><span>{k.title}{k.version ? ` v${k.version}` : ''}</span>
+              <span className="muted small">{k.type === 'fan' ? 'Fan-made' : 'Official'}{k.name ? ` by ${k.name}` : ''}{k.summary ? ` · ${k.summary}` : ''}{k.kb ? ` · ${k.kb >= 1024 ? `${(k.kb / 1024).toFixed(1)} MB` : `${k.kb} KB`}` : ''}{chosen.has(k.id) ? ' · chosen, not imported yet' : ' · not on this device'}</span></span>
+            <button className="small-btn" disabled={busy} onClick={() => add(k.id)}>Add</button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

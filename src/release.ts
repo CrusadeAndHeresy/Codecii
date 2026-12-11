@@ -3,15 +3,12 @@
 import type { Source } from './model';
 
 export const RELEASE = {
-  version: '0.9.7',
+  version: '0.9.8',
   notes: [
-    'Reactions in Search are split into Core, Advanced and Psychic. Advanced Reactions are grouped: Core, Flyers, Zone Mortalis, special rules and wargear, then each army, with the Legions together.',
-    'Shieldwall!, Smokescreen and Medic! now appear once each, not three times.',
-    'Every Browse list is grouped by army or book, so nothing sits in a long “Other” list.',
-    'Search results show the group, e.g. “Advanced Reaction · World Eaters”.',
-    'Weapons in Browse open by Ranged or Melee, then by type (Bolt, Las, Chain, Power…). Paired weapons keep their own entries.',
-    'Wargear shows once: the rule card, not a second entry pointing to it.',
-    'Fixed: about 110 melee weapons showed Initiative 1 where the book says I (use the model’s Initiative). Duplicate rules merged (Banestrike Bolters, Carsoran Power Axes, Raven’s Talons, Vehicles, Seize the Initiative, Reserves, Flare Launchers, Frag grenades).',
+    'Library: each game folds out, with its editions newest first. Under each edition, core and official books come first, then add-ons.',
+    'Add-ons: optional books such as fan-made armies. Tap Get latest library, then Add under the edition. Only the add-ons you add come onto this device; Get latest library keeps them up to date. First up: Orks (Always Strikes First).',
+    'Armies: Quartermaster lists (.qmlist) are read exactly, with units, wargear and points, and checked against your library.',
+    'Buttons side by side are now the same size everywhere.',
   ],
   // Books whose file was corrected: the revision a device needs. A copy with an older (or no) revision is flagged.
   books: {
