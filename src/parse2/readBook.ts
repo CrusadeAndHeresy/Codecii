@@ -5,7 +5,7 @@
 // 4 book check (the whole draft at once), 5 checks in code, 6 pictures drawn in house style.
 // Progress is kept on this device per book, so Read carries on where it stopped.
 import { baseReference, sheetPrompt, pagePrompt2, readJson, mergePages, codeChecks, checkPrompt, applyFixes, bookFile, pageList,
-  coverage, pagesFor, mergeModes, reworkWargear, findPrompt, applyFound } from './codeciiParse2';
+  coverage, pagesFor, mergeModes, reworkWargear, findPrompt, applyFound, rolesFromSlots } from './codeciiParse2';
 import { buildPictures } from './pictures';
 import { buildTemplate } from './qmExport';
 
@@ -167,7 +167,9 @@ export async function readBook({ bookId, doc, meta, ref, refData, pagesSpec, ask
     pics = await buildPictures(merged, { army: st.sheet.army || meta.faction, coreIcons: art.coreIcons, fontCss: art.fontCss, renderPage: (n) => canvasOf(doc, n, 4000) });
     on.step(6, 'done');
   } catch (e) { on.step(6, 'bad'); pics = { images: [], attach: new Map(), roles: [], notes: [`The pictures were not drawn: ${e?.message || e}`] }; }
-  merged.fixed = [...fixed, ...(pics.fixed ?? []).map((f) => `Slot chart: ${f}`)];
+  const slotRoles = rolesFromSlots(merged);
+  checks = codeChecks(merged, st.sheet, ref); // roles may have been settled by their badges or the detachments
+  merged.fixed = [...fixed, ...(pics.fixed ?? []).map((f) => (f.startsWith('Unit role:') ? f : `Slot chart: ${f}`)), ...slotRoles.map((f) => `Unit role: ${f}`)];
   const failed = Object.values(st.pages).filter((p) => p.failed).map((p) => `page ${p.pdfPage}: ${p.failed}`);
   return { file: bookFile(meta, merged, pics), merged, checks, fixed: merged.fixed, failed, pics, sheet: st.sheet, pagesRead: got.map((p) => p.pdfPage), whole };
 }

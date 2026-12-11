@@ -4,7 +4,7 @@
 // slot charts from detachment slots, deployment maps from map measurements, and a book's own
 // battlefield-role icons (cut from the page, recoloured) with an explainer chart.
 import { chartSVG, mapSVG, rolesSVG, roleKey, svgToPng, ROLE_KEYS } from './houseArt';
-import { checkCharts } from './badges';
+import { checkCharts, checkUnitRoles } from './badges';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -71,6 +71,8 @@ export async function buildPictures(merged, { army, coreIcons, renderPage, fontC
   let fixed = [];
   try { fixed = (await checkCharts(merged, { icons, renderPage })).fixes; }
   catch (e) { notes.push(`The slot chart icons could not be checked: ${e?.message || e}`); }
+  try { fixed.push(...(await checkUnitRoles(merged, { icons, renderPage })).fixes.map((f) => `Unit role: ${f}`)); }
+  catch (e) { notes.push(`The units' role badges could not be checked: ${e?.message || e}`); }
   for (const r of merged.rules) {
     const rows = arr(r.detachment?.chart?.rows).map((row) => arr(row).filter((s) => s?.role));
     if (!rows.some((x) => x.length)) continue;
