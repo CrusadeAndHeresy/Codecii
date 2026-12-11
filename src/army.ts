@@ -278,7 +278,7 @@ export function normalizeGear(gear: ArmyGear[], look: GearLookup): ArmyGear[] {
 // ---------- Building an army from a reading ----------
 
 export interface ReadUnit { slot?: string; legion?: string; name: string; models: number; countSrc?: string; pts?: number; details?: string[]; alts?: { name: string; pts: number }[] }
-export interface Reading { name: string; system?: string; units: ReadUnit[]; check?: { total?: number | null; sum?: number; notes?: string[] } }
+export interface Reading { name: string; system?: string; source?: 'quartermaster'; units: ReadUnit[]; check?: { total?: number | null; sum?: number; notes?: string[] } }
 export interface ArmyContext { editionId: string; units: Entity[]; look: GearLookup }
 
 export function buildArmy(reading: Reading, ctx: ArmyContext, sourceName?: string, now = Date.now()): Army {

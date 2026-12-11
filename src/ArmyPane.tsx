@@ -12,6 +12,7 @@ import {
   type Army, type ArmyCopy, type ArmyGear, type ArmyUnit, type GearLookup, type Reading,
 } from './army';
 import { readArmyFiles, readArmyText } from './armyRead';
+import { matchReport, preferLegionNames } from './quartermaster';
 
 const store = {
   get: () => { try { return localStorage.getItem('army') ?? undefined; } catch { return undefined; } },
@@ -54,7 +55,10 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
     if (!editionId || !index) throw new Error('Import a rules file first, so the list can be matched to your units.');
     if (!reading.units.length) throw new Error('No units found. If this is a list, try pasting its text or choosing a clearer screenshot.');
     const all = [...ents.values()];
-    const army = buildArmy(reading, { editionId, units: all.filter((e) => e.type === 'unit'), look: makeLookup(all, [...index.rules.values()]) }, sourceName);
+    const unitsAll = all.filter((e) => e.type === 'unit');
+    if (reading.source === 'quartermaster') reading = preferLegionNames(reading, unitsAll.map((e) => e.name));
+    const army = buildArmy(reading, { editionId, units: unitsAll, look: makeLookup(all, [...index.rules.values()]) }, sourceName);
+    if (reading.source === 'quartermaster') army.notes.push(...matchReport(army, ents, SURE));
     await db.armies.put(army);
     await load();
     pick(army.id);
