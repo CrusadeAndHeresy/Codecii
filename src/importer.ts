@@ -2,7 +2,7 @@
 // One file = one source (a book, a PDF download, an FAQ). Re-importing the same source replaces
 // only that source's printings/amendments/entities; other books and other editions are never touched.
 import type {
-  Amendment, AmendmentType, Edition, Entity, GameSystem, ImageKind, LibImage, Printing, Rule, RuleParam, Source, SourceKind, VerifyStatus,
+  Addon, Amendment, AmendmentType, Edition, Entity, GameSystem, ImageKind, LibImage, Printing, Rule, RuleParam, Source, SourceKind, VerifyStatus,
 } from './model';
 import { hashText, ids, normName, parseRuleRef } from './normalize';
 import { replacedIds } from './bundle';
@@ -13,7 +13,7 @@ export interface ImportFile {
   format: string;
   system: { name: string; publisher?: string };
   edition: { name: string; released?: string };
-  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string; revision?: string; replaces?: (string | { title: string; version?: string })[] };
+  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string; revision?: string; replaces?: (string | { title: string; version?: string })[]; addon?: Addon };
   rules?: ImportRule[];
   amendments?: ImportAmendment[];
   entities?: ImportEntity[];
@@ -107,6 +107,8 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
   if (!str(f.source?.title)) err('source.title', 'Required, e.g. "Liber Astartes".');
   if (!KINDS.includes(f.source?.kind)) err('source.kind', `Must be one of: ${KINDS.join(', ')}.`);
   if (!DATE.test(f.source?.published ?? '')) err('source.published', 'Required date YYYY-MM-DD (used to work out the latest version).');
+  const addon = f.source?.addon;
+  if (addon != null && (typeof addon !== 'object' || !['fan', 'official'].includes(addon.type))) err('source.addon', 'Must be { "type": "fan" | "official", "name": author }.');
 
   const systemId = ids.system(f.system?.name ?? '');
   const editionId = ids.edition(systemId, f.edition?.name ?? '');
@@ -117,6 +119,7 @@ export function planImport(raw: unknown, now = Date.now()): ImportPlan {
   const source: Source = {
     id: sourceId, editionId, title: f.source?.title ?? '', kind: f.source?.kind, isCore: !!f.source?.isCore,
     version: f.source?.version, published: f.source?.published, revision: f.source?.revision, updatedAt: now,
+    ...(addon && typeof addon === 'object' && ['fan', 'official'].includes(addon.type) ? { addon: { type: addon.type, ...(str(addon.name) ? { name: addon.name!.trim() } : {}) } } : {}),
   };
 
   // Pictures: validated first, so rules can point at them.

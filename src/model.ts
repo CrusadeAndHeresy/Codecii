@@ -31,8 +31,11 @@ export interface Source {
   version?: string;      // "1.1" for versioned downloads/FAQs
   published: ISODate;    // drives "latest version" ordering
   revision?: string;     // the file's own revision ("2026-12-09"): bumped when the transcription is corrected, so the app can tell an old copy
+  addon?: Addon;         // an optional book (fan-made or official) that each device chooses whether to have
   updatedAt: number;
 }
+// Add-ons ride in the one library file; a device only imports the ones it has chosen.
+export interface Addon { type: 'fan' | 'official'; name?: string }
 
 export interface RuleParam {
   name: string;          // "X"

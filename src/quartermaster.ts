@@ -1,6 +1,6 @@
 // Quartermaster lists (.qmlist), read exactly. A .qmlist is an Apple property list holding every unit in the list with all
 // its options and how many of each were taken, so units, model counts, wargear and points come straight from the file.
-// Unit data for Horus Heresy 3.0 in Quartermaster comes from templates by Chris Curtis.
+// Quartermaster's Horus Heresy 3.0 templates have their own authors; the Anathema Psykana template is by Chris Curtis, used with permission.
 import { nameKey, type Army, type Reading, type ReadUnit } from './army';
 import type { Entity } from './model';
 
