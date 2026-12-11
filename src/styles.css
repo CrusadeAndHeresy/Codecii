@@ -250,12 +250,18 @@ details.dd.gear-dd > summary { font-weight: 600; }
 .menu button.on { color: var(--gold); }
 .selectors { display: flex; gap: 8px; margin-top: 8px; }
 .selectors select { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
-.import-top { margin: 12px 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* Get latest library + Import files: an equal-width button row (see .bgrid). */
+.import-top { margin: 12px 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 
 /* Equal-width button rows (as in Creatio): same width, same height, 8px apart, each with its own edge. */
 .bgrid { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 8px 0; }
 .bgrid > * { width: 100%; min-width: 0; min-height: 44px; margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; line-height: 1.2; }
 .bgrid > .small-btn { padding: 8px 10px; font-weight: 600; border: 1px solid var(--line); }
+/* Same box for every button in a row, whatever its kind: equal border, padding, text size and height, no stray margin. */
+.bgrid > *, .import-top > * { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 10px; font-size: .95rem; font-weight: 650; line-height: 1.2; display: flex; align-items: center; justify-content: center; text-align: center; }
+.bgrid > .primary, .import-top > .primary { border-color: var(--gold); }
+.bgrid > .file-btn, .import-top > .file-btn { border-color: var(--gold); }
 .topnav { margin: 0 0 12px; }
 .navbtn { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); font-weight: 650; }
 .navbtn.on { border-color: var(--gold); color: var(--gold); }
