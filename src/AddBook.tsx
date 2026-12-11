@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { compressSearchablePdf, MAX_DPI, probeBook } from './pdfCompressor';
-import { bookFile, mergePages, pagePrompt, pageList, readReply } from './codeciiParse';
+import { pageList } from './codeciiParse';
+import { BASES, forgetProgress, loadBase, loadProgress, quartermasterFile, readBook } from './parse2/readBook';
 import { planImport } from './importer';
 import { applyImport } from './store';
 import { db } from './db';
@@ -42,7 +43,8 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
   const [textMode, setTextMode] = useState('auto');
   const [file, setFile] = useState<File>();
   const [probe, setProbe] = useState<any>();
-  const [meta, setMeta] = useState({ system: 'Horus Heresy', edition: '3.0', title: '', faction: '', kind: 'supplement', published: today(), addon: '', addonName: '' });
+  // every field starts empty and must be filled in before the book is saved
+  const [meta, setMeta] = useState({ system: '', edition: '', title: '', faction: '', kind: '', published: today(), addon: '', addonName: '', base: '' });
   const [progress, setProgress] = useState<any>();
   const [strip, setStrip] = useState<string[]>([]);
   const [busy, setBusy] = useState('');
@@ -65,6 +67,8 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
     finally { setBusy(''); }
   };
 
+  const missing = ([['system', 'the game system'], ['edition', 'the edition'], ['title', 'the title'], ['faction', 'the army'], ['kind', 'the kind'], ['addon', 'whether it is an add-on'], ['base', 'the base army']] as const)
+    .filter(([k]) => !String(meta[k]).trim()).map(([, w]) => w);
   const dpi = probe ? probe.dpiFor(targetMB, gray) : 0;
   const other = probe ? probe.dpiFor(targetMB, !gray) : 0;
   const capped = !!probe && dpi >= MAX_DPI && other >= MAX_DPI;
@@ -89,12 +93,12 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
       setBusy('Saving to Codecii…');
       const title = meta.title.trim() || titleFrom(file.name);
       const editionId = `${slug(meta.system)}@${slug(meta.edition)}`;
-      const addon = meta.addon ? { type: meta.addon, name: meta.addonName.trim() || undefined } : null;
+      const addon = ['fan', 'official'].includes(meta.addon) ? { type: meta.addon, name: meta.addonName.trim() || undefined } : null;
       const saved = await saveBook(r.blob, {
         storage_path: `${editionId}/${addon ? 'addons/' : ''}${slug(title)}.pdf`,
         edition_id: editionId, system: meta.system.trim(), edition: meta.edition.trim(), title, kind: meta.kind, published: meta.published || today(),
         addon, original_name: file.name, original_bytes: st.originalBytes, compressed_bytes: r.stats.compressedBytes, page_count: st.totalPages,
-        native_pages: st.nativePages, ocr_pages: st.ocrPages, settings: { ...st.settings, keptOriginal: !!r.keptOriginal, faction: meta.faction.trim() || undefined },
+        native_pages: st.nativePages, ocr_pages: st.ocrPages, settings: { ...st.settings, keptOriginal: !!r.keptOriginal, faction: meta.faction.trim() || undefined, base: meta.base },
       });
       setMsg(`${r.keptOriginal ? 'Kept the original (it already fits and has its own text)' : `${mb(st.originalBytes)} → ${mb(st.compressedBytes)} at ${dpi} DPI`}. Saved to Codecii.${st.overBudget ? ` Still over ${targetMB} MB: try black and white.` : ''}`);
       void refresh();
@@ -134,15 +138,18 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
         <h3>Book</h3>
         <label className="file-btn">{file ? `${file.name} · ${mb(file.size)}` : 'Choose a PDF'}<input type="file" accept="application/pdf,.pdf" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
         <div className="ab-grid">
-          <label>Game system<input value={meta.system} onChange={(e) => setMeta({ ...meta, system: e.target.value })} /></label>
-          <label>Edition<input value={meta.edition} onChange={(e) => setMeta({ ...meta, edition: e.target.value })} /></label>
-          <label className="ab-full">Title<input value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></label>
-          <label className="ab-full">Army or faction<input value={meta.faction} placeholder="e.g. Sisters of Silence (empty for a mixed book)" onChange={(e) => setMeta({ ...meta, faction: e.target.value })} /></label>
-          <label>Kind<select value={meta.kind} onChange={(e) => setMeta({ ...meta, kind: e.target.value })}>{['rulebook', 'supplement', 'download', 'faq', 'errata'].map((k) => <option key={k} value={k}>{k[0].toUpperCase() + k.slice(1)}</option>)}</select></label>
+          <label>Game system<input value={meta.system} placeholder="e.g. Horus Heresy" onChange={(e) => setMeta({ ...meta, system: e.target.value })} /></label>
+          <label>Edition<input value={meta.edition} placeholder="e.g. 3.0" onChange={(e) => setMeta({ ...meta, edition: e.target.value })} /></label>
+          <label className="ab-full">Title<input value={meta.title} placeholder="As printed on the cover" onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></label>
+          <label className="ab-full">Army or faction<input value={meta.faction} placeholder="e.g. Orks" onChange={(e) => setMeta({ ...meta, faction: e.target.value })} /></label>
+          <label>Kind<select value={meta.kind} onChange={(e) => setMeta({ ...meta, kind: e.target.value })}><option value="" disabled>Choose…</option>{['rulebook', 'supplement', 'download', 'faq', 'errata'].map((k) => <option key={k} value={k}>{k[0].toUpperCase() + k.slice(1)}</option>)}</select></label>
           <label>Published<input type="date" value={meta.published} onChange={(e) => setMeta({ ...meta, published: e.target.value })} /></label>
-          <label>Add-on<select value={meta.addon} onChange={(e) => setMeta({ ...meta, addon: e.target.value })}><option value="">Not an add-on</option><option value="fan">Fan-made</option><option value="official">Official</option></select></label>
-          {meta.addon && <label>Add-on author<input value={meta.addonName} onChange={(e) => setMeta({ ...meta, addonName: e.target.value })} /></label>}
+          <label>Add-on<select value={meta.addon} onChange={(e) => setMeta({ ...meta, addon: e.target.value })}><option value="" disabled>Choose…</option><option value="fan">Fan-made add-on</option><option value="official">Official add-on</option><option value="no">Not an add-on</option></select></label>
+          {['fan', 'official'].includes(meta.addon) && <label>Add-on author<input value={meta.addonName} placeholder="e.g. Always Strikes First" onChange={(e) => setMeta({ ...meta, addonName: e.target.value })} /></label>}
+          <label className="ab-full">Base army<select value={meta.base} onChange={(e) => setMeta({ ...meta, base: e.target.value })}><option value="" disabled>Choose…</option><option value="none">None: a whole new army</option>
+            <optgroup label="Changes a Quartermaster army">{BASES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup></select></label>
         </div>
+        {missing.length > 0 && <p className="muted small">Fill in {missing.join(', ')} before saving.</p>}
       </section>
 
       {file && (
@@ -158,7 +165,7 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
             {low && <div className="note warnline">{dpi} DPI is below your lowest readable {floor} DPI. {!gray && other >= floor ? 'Turn on black and white' : `Raise the limit to about ${Math.ceil(targetMB * (floor / dpi) ** 2)} MB`}, or compress anyway.</div>}
           </> : <p className="muted small">{busy || 'Measuring…'}</p>}
           <div className="bgrid">
-            <button className="primary" disabled={!probe || !!busy} onClick={() => void compress()}>{low ? 'Compress anyway' : 'Compress and save'}</button>
+            <button className="primary" disabled={!probe || !!busy || missing.length > 0} onClick={() => void compress()}>{low ? 'Compress anyway' : 'Compress and save'}</button>
             {ctrl.current && <button className="small-btn" onClick={() => ctrl.current?.abort()}>Cancel</button>}
           </div>
           {strip.length > 0 && <div className="ab-strip">{strip.map((k, i) => <i key={i} className={`${k}${progress && !k && i === progress.page - 1 && busy ? ' now' : ''}`} />)}</div>}
@@ -187,16 +194,27 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
   );
 }
 
+const STEPS = ['Book sheet', 'Pages', 'Rework', 'Book check', 'Checks in code', 'Pictures'];
+const STEP_HELP = ['every page’s text in one read: names, lists, icon pages', 'each page with its picture, the sheet and the base army',
+  'failed pages again, anything the sheet names but the pages missed, wargear linked to its entries', 'the whole draft at once: spellings, lists, links',
+  'army name, near-duplicates, roles, costs, missing entries', 'slot charts, maps and the book’s own role badges, drawn in Codecii’s style'];
+const CHECK_LABEL: Record<string, string> = { army: 'Army', spelling: 'Spelling', role: 'Role', cost: 'Points', profile: 'Models', wargear: 'Wargear', list: 'List', price: 'Price', rules: 'Rules', amend: 'Change', other: 'Other army' };
+
 function Parse({ book, getTools, onDone, onClose, onLibraryChange }: { book: SourceFile & { _blob?: Blob }; getTools: () => Promise<Tools>; onDone: () => void; onClose: () => void; onLibraryChange: (editionId: string) => void }) {
   const [ready, setReady] = useState<{ ready: boolean; model?: string; message?: string }>();
+  const settings = (book.settings ?? {}) as any;
+  const [base, setBase] = useState<string>(settings.base ?? '');
   const [pages, setPages] = useState('1-5');
   const [cells, setCells] = useState<string[]>([]);
+  const [steps, setSteps] = useState<string[]>([]);
   const [status, setStatusText] = useState('');
   const [report, setReport] = useState<Report>();
+  const [result, setResult] = useState<any>();
   const [running, setRunning] = useState(false);
   const [note, setNote] = useState('');
   const stop = useRef<AbortController>();
-  const faction = (book.settings as any)?.faction as string | undefined;
+  const faction = settings.faction as string | undefined;
+  const done = Object.values(loadProgress(book.id).pages).filter((p: any) => !p.failed).length;
   useEffect(() => { void parserReady().then(setReady); }, []);
   // a book parsed before: show its saved file straight away
   useEffect(() => {
@@ -208,42 +226,30 @@ function Parse({ book, getTools, onDone, onClose, onLibraryChange }: { book: Sou
   const run = async () => {
     stop.current = new AbortController(); setRunning(true); setNote('');
     const signal = stop.current.signal;
-    setReport(undefined); setStatusText('Fetching the book…');
-    const list = pageList(pages, book.page_count);
-    setCells(list.map(() => ''));
-    const got: any[] = [], failed: string[] = [];
+    setStatusText('Fetching the book…'); setSteps([]);
     let doc: any;
     try {
       const { pdfjsLib } = await getTools();
       const blob = book._blob ?? await downloadBook(book.storage_path);
       doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+      const { ref, refData } = await loadBase(base);
       await setStatus(book.id, 'parsing');
       const meta = { system: book.system, edition: book.edition, title: book.title, faction, kind: book.kind, isCore: book.kind === 'rulebook', published: book.published, addon: book.addon ?? undefined };
-      for (let i = 0; i < list.length && !signal.aborted; i++) {
-        const n = list[i];
-        setStatusText(`Page ${n} (${i + 1} of ${list.length})`);
-        let mark = 'x';
-        try {
-          const page = await doc.getPage(n);
-          const text = lines((await page.getTextContent()).items), picture = await pagePicture(page);
-          page.cleanup();
-          const reply = readReply(await askClaude(pagePrompt({ ...meta, pdfPage: n, text }), picture));
-          got.push({ ...reply, pdfPage: n });
-          mark = reply.rules.length + reply.entities.length + reply.amendments.length ? 'f' : 'e';
-        } catch (e) { failed.push(`page ${n}: ${(e as Error).message}`); }
-        setCells((c) => c.map((x, j) => (j === i ? mark : x)));
-        if (got.length) setReport(summarise(build(meta, got), failed));
-      }
-      if (got.length) {
-        const withExtra = build(meta, got), final = summarise(withExtra, failed);
-        setReport(final);
-        await saveResult(book, JSON.stringify(final.file, null, 2), got.map((p) => p.pdfPage), `${final.counts}. ${final.check}`, 'parsed');
-      } else await setStatus(book.id, 'failed', failed[0] ?? 'No pages read');
-      setStatusText(`${signal.aborted ? 'Stopped' : 'Done'}: ${got.length} pages read${failed.length ? `, ${failed.length} failed` : ''}.${got.length ? ' Saved with the book.' : ''}`);
+      const out: any = await readBook({
+        bookId: book.id, doc, meta, ref, refData, pagesSpec: pages, signal,
+        ask: (prompt: string, pics: Blob[]) => { if (signal.aborted) throw new DOMException('Stopped', 'AbortError'); return askClaude(prompt, pics); },
+        on: { step: (n: number, k: string) => setSteps((s) => { const c = [...s]; c[n - 1] = k; return c; }), status: setStatusText, cells: setCells },
+      });
+      if (!out) { setStatusText('Stopped. Pages read so far are kept on this device; Parse carries on from here.'); await setStatus(book.id, 'waiting').catch(() => {}); return; }
+      setResult({ ...out, refData });
+      const final = summarise(out.file, out.failed, out);
+      setReport(final);
+      await saveResult(book, JSON.stringify(out.file, null, 2), out.pagesRead, `${final.counts}. ${final.check}`, 'parsed');
+      setStatusText(`Done: ${out.pagesRead.length} pages read${out.failed.length ? `, ${out.failed.length} failed` : ''}. Saved with the book.${out.whole ? '' : ' Missing units are only looked for when every page is read.'}`);
       onDone();
     } catch (e) {
-      setStatusText((e as Error).message);
-      await setStatus(book.id, 'failed', (e as Error).message).catch(() => {});
+      if ((e as Error).name === 'AbortError' || signal.aborted) { setStatusText('Stopped. Pages read so far are kept on this device; Parse carries on from here.'); await setStatus(book.id, 'waiting').catch(() => {}); }
+      else { setStatusText((e as Error).message); await setStatus(book.id, 'failed', (e as Error).message).catch(() => {}); }
     } finally { doc?.destroy(); stop.current = undefined; setRunning(false); }
   };
 
@@ -256,35 +262,47 @@ function Parse({ book, getTools, onDone, onClose, onLibraryChange }: { book: Sou
       onLibraryChange(plan.edition.id);
     } catch (e) { setNote((e as Error).message); }
   };
-  const share = async () => {
-    if (!report) return;
-    const name = `${slug(book.title)}.json`, text = JSON.stringify(report.file, null, 2);
-    const f = new File([text], name, { type: 'application/json' });
+  const shareText = async (name: string, text: string, type: string) => {
+    const f = new File([text], name, { type });
     try {
-      if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: book.title }); return; }
+      if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
     } catch (e) { if ((e as Error).name === 'AbortError') return; }
     downloadText(name, text);
+  };
+  const share = () => report && shareText(`${slug(book.title)}.json`, JSON.stringify(report.file, null, 2), 'application/json');
+  const quartermaster = () => {
+    if (!result?.refData?.exportOk) return;
+    const qm = quartermasterFile({ refData: result.refData, merged: result.merged, sheet: result.sheet, title: book.title });
+    void shareText(qm.fileName, qm.xml, 'application/xml');
+    setNote(`${qm.fileName}: ${qm.report.added.length} units added, ${qm.report.lists.length} lists, ${qm.report.detachments.length} detachments. ${qm.report.amendments.length ? `${qm.report.amendments.length} changes to make by hand.` : ''} ${result.refData.credit}`);
   };
 
   return (
     <section className="plan">
       <h3>Parse: {book.title}</h3>
-      <p className="muted small">Each page goes to Claude as a picture with its text and comes back as rules, units, weapons and wargear. Rules get a summary in Claude's own words; the full text stays blank, as in the current book files. Each page uses API credits.{faction ? ` Army: ${faction}.` : ''}</p>
+      <p className="muted small">Claude reads the book in six steps; each page uses API credits.{faction ? ` Army: ${faction}.` : ''}</p>
       {ready && !ready.ready && <div className="note warnline">{ready.message ?? 'The parser is not set up.'} <a href={SECRETS} target="_blank" rel="noreferrer">Open the Supabase secrets page</a> and add ANTHROPIC_API_KEY.</div>}
+      <ol className="ab-steps">{STEPS.map((t, i) => <li key={t} className={steps[i] ?? ''}><b>{i + 1}</b><span>{t} <small>– {STEP_HELP[i]}</small></span></li>)}</ol>
+      <label>Base army<select value={base} disabled={running} onChange={(e) => setBase(e.target.value)}><option value="" disabled>Choose…</option><option value="none">None: a whole new army</option>
+        <optgroup label="Changes a Quartermaster army">{BASES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup></select></label>
       <label>Pages (e.g. 1-5, 9 or all)<input value={pages} onChange={(e) => setPages(e.target.value)} /></label>
-      <p className="muted small">{count} page{count === 1 ? '' : 's'} of {book.page_count}, one request each.{book.result_path ? ' Parsing again replaces the saved file.' : ' Start with a few to check the output.'}</p>
+      <p className="muted small">{count} page{count === 1 ? '' : 's'} of {book.page_count}.{done ? ` ${done} already read on this device are kept; failed ones are tried again.` : ' Start with a few to check the output.'}</p>
       <div className="bgrid">
-        <button className="primary" disabled={!ready?.ready || running || !count} onClick={() => void run()}>Parse</button>
+        <button className="primary" disabled={!ready?.ready || running || !count || !base} onClick={() => void run()}>Parse</button>
         {running ? <button className="small-btn" onClick={() => stop.current?.abort()}>Stop</button> : <button className="small-btn" onClick={onClose}>Close</button>}
       </div>
+      {!running && done > 0 && <button className="link inline" onClick={() => { forgetProgress(book.id); setCells([]); setStatusText('Pages read on this device were forgotten; Parse starts again.'); }}>Start again from page 1</button>}
       {cells.length > 0 && <div className="ab-strip">{cells.map((k, i) => <i key={i} className={k} />)}</div>}
       {status && <p className="muted small">{status}</p>}
       {report && <>
         <p className="small"><b>{report.counts}.</b> <span className={report.ok ? 'ab-ok' : 'ab-bad'}>{report.check}</span></p>
+        {report.fixed.length > 0 && <details className="dd"><summary>Fixed automatically: {report.fixed.length}</summary><ul className="ab-issues">{report.fixed.map((x, i) => <li key={i}>{x}</li>)}</ul></details>}
         {report.issues.length > 0 && <ul className="ab-issues">{report.issues.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+        {report.pictures.length > 0 && <div className="ab-pics">{report.pictures.map((im: any) => <figure key={im.id}><img src={`data:${im.mimeType};base64,${im.data}`} alt={im.caption} loading="lazy" /><figcaption>{im.caption}</figcaption></figure>)}</div>}
         <div className="bgrid">
           <button className="small-btn" disabled={!report.ok || running} onClick={() => void addToDevice()}>Add to this device</button>
           <button className="small-btn" disabled={running} onClick={() => void share()}>Share file</button>
+          {result?.refData?.exportOk && <button className="small-btn" disabled={running} onClick={quartermaster}>Quartermaster file</button>}
         </div>
         {note && <p className="muted small">{note}</p>}
         <p className="muted small">Only you see this book. Add to this device to check it in Search; nobody else gets it until it goes into the shared library.</p>
@@ -293,13 +311,8 @@ function Parse({ book, getTools, onDone, onClose, onLibraryChange }: { book: Sou
   );
 }
 
-const build = (meta: any, got: any[]) => {
-  const merged = mergePages(got);
-  return { ...bookFile(meta, merged), _extra: { duplicates: merged.duplicates, unreadable: merged.unreadable, checks: merged.checks } };
-};
 type Report = ReturnType<typeof summarise>;
-export function summarise(withExtra: any, failed: string[] = []) {
-  const { _extra, ...file } = withExtra;
+export function summarise(file: any, failed: string[] = [], out?: any) {
   const plan = planImport(file);
   const by = (t: string) => (file.entities ?? []).filter((e: any) => e.type === t).length;
   const links = plan.warnings.filter((w) => /isn't in this file/.test(w.message));
@@ -307,36 +320,20 @@ export function summarise(withExtra: any, failed: string[] = []) {
   const e = plan.errors.length;
   return {
     file,
-    counts: `${(file.rules ?? []).length} rules, ${by('unit')} units, ${by('weapon')} weapons, ${by('wargear')} wargear`,
+    counts: `${(file.rules ?? []).length} rules, ${by('unit')} units, ${by('weapon')} weapons, ${by('wargear')} wargear, ${(file.images ?? []).length} pictures`,
     check: e ? `Codecii's importer found ${e} problem${e === 1 ? '' : 's'}` : `Codecii's importer accepts it`,
     ok: !e,
+    fixed: (out?.fixed ?? []) as string[],
+    pictures: (file.images ?? []) as any[],
     issues: [
       ...plan.errors.map((x) => `Problem, ${x.path}: ${x.message}`),
-      ...(_extra?.checks ?? []).map((c: string) => `Check: ${c}`),
-      ...(_extra?.duplicates ?? []).map((d: string) => `Printed twice, differently: ${d}`),
-      ...(_extra?.unreadable ?? []).map((u: string) => `Could not read, ${u}`),
+      ...(out?.checks ?? []).map((c: any) => `${CHECK_LABEL[c.kind] ?? 'Check'}: ${c.text}`),
+      ...(out?.merged?.notes ?? []).map((n: string) => `Book check: ${n}`),
+      ...(out?.merged?.unreadable ?? []).map((u: string) => `Could not read, ${u}`),
+      ...(out?.pics?.notes ?? []).map((n: string) => `Picture: ${n}`),
       ...failed.map((f) => `Failed, ${f}`),
       ...other.map((x) => `Note, ${x.path}: ${x.message}`),
       ...(links.length ? [`${links.length} mentions of rules from other books. They link up once those books are on the device.`] : []),
-    ].slice(0, 40),
+    ].slice(0, 60),
   };
-}
-
-function lines(items: any[]) {
-  const rows: string[] = [];
-  let y: number | null = null, row: string[] = [];
-  for (const it of items) { const iy = Math.round(it.transform[5]); if (y !== null && Math.abs(iy - y) > 2) { rows.push(row.join(' ')); row = []; } y = iy; if (it.str.trim()) row.push(it.str.trim()); }
-  if (row.length) rows.push(row.join(' '));
-  return rows.join('\n');
-}
-
-async function pagePicture(page: any): Promise<Blob> {
-  const vp1 = page.getViewport({ scale: 1 });
-  const vp = page.getViewport({ scale: Math.min(1600 / Math.max(vp1.width, vp1.height), 3) });
-  const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
-  const ctx = c.getContext('2d', { alpha: false })!; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp }).promise;
-  const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Could not draw the page.'))), 'image/jpeg', 0.85));
-  c.width = c.height = 0;
-  return blob;
 }

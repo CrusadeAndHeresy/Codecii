@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => ({
           workbox: {
             globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
             // The list readers (PDF and screenshot) are big; they are kept after first use, not downloaded with the app.
-            globIgnores: ['vendor/**'],
+            globIgnores: ['vendor/**', 'addbook/**'],
             runtimeCaching: [{
               urlPattern: ({ url }: { url: URL }) => url.pathname.includes('/vendor/'),
               handler: 'CacheFirst',

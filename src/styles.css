@@ -433,3 +433,14 @@ details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
 .ab-issues { font-size: .85rem; color: var(--muted); padding-left: 18px; max-height: 260px; overflow: auto; }
 .ab-book { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
 @media (max-width: 420px) { .ab-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Add a book: the six reading steps and the drawn pictures */
+.ab-steps { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.ab-steps li { display: flex; gap: 10px; align-items: baseline; font-size: .92rem; }
+.ab-steps li b { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; background: var(--line); }
+.ab-steps li.done b { background: var(--core); color: #111; } .ab-steps li.now b { background: var(--gold); color: #111; } .ab-steps li.bad b { background: #c0504d; color: #fff; }
+.ab-steps small { color: var(--muted); }
+.ab-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
+.ab-pics figure { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.ab-pics img { display: block; width: 100%; height: auto; }
+.ab-pics figcaption { font-size: .75rem; color: #333; padding: 4px 6px; }
