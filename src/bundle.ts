@@ -4,7 +4,13 @@ import { FORMAT, type ImportFile } from './importer';
 import { ids } from './normalize';
 
 export const BUNDLE_FORMAT = 'rules-library/bundle-v1';
-export interface BundleFile { format: typeof BUNDLE_FORMAT; books: ImportFile[] }
+// withdrawn: books taken out of the shared library; a device that gets the latest library removes its copy.
+export interface Withdrawn { title: string; edition?: string }
+export interface BundleFile { format: typeof BUNDLE_FORMAT; books: ImportFile[]; withdrawn?: Withdrawn[] }
+export const withdrawnIn = (raw: unknown): Withdrawn[] => {
+  const w = (raw as Partial<BundleFile> | null)?.withdrawn;
+  return Array.isArray(w) ? w.filter((x) => typeof x?.title === 'string' && x.title.trim()) : [];
+};
 export interface Picked { file: ImportFile; name: string; fromLibrary: boolean }
 
 const editionOf = (f: ImportFile) => ids.edition(ids.system(f.system?.name ?? ''), f.edition?.name ?? '');

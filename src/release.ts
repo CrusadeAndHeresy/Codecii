@@ -3,15 +3,15 @@
 import type { Source } from './model';
 
 export const RELEASE = {
-  version: '0.9.9',
+  version: '0.9.10',
   notes: [
-    'Additional Rules: Arvus Lighter and Additional Rules: Warsmith Dominus are 3.0 books and now sit under Edition 3.0. Get latest library and Import moves them; the old copies under 2.0 are removed.',
+    'Additional Rules: Warsmith Dominus is withdrawn from the library for now, while its 3.0 rules are checked. Get latest library removes it from this device.',
+    'Additional Rules: Arvus Lighter is a 3.0 book and sits under Edition 3.0. Get latest library and Import moves it; the old copy under 2.0 is removed.',
     'Library: an edition with no books left is no longer listed.',
   ],
   // Books whose file was corrected: the revision a device needs. A copy with an older (or no) revision is flagged.
   books: {
     "Additional Rules: Arvus Lighter": '2026-12-12.1',
-    "Additional Rules: Warsmith Dominus": '2026-12-12.1',
     "Age of Darkness Core Rulebook": '2026-12-11.2',
     "Age of Darkness Rulebook FAQ & Errata": '2026-12-11.2',
     "Core Mission Pack: Imperium at War": '2026-12-11.2',

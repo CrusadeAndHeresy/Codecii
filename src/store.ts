@@ -332,3 +332,15 @@ export async function pruneLog(db: LibraryDB, keep = 500) {
   const n = await db.editLog.count();
   if (n > keep) await db.editLog.orderBy('seq').limit(n - keep).delete();
 }
+
+// Books the shared library has withdrawn: this device's copies go (matched on title, and edition when given).
+export async function removeWithdrawn(db: LibraryDB, list: { title: string; edition?: string }[]): Promise<string[]> {
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const editions = new Map((await db.editions.toArray()).map((e) => [e.id, e.name]));
+  const gone: string[] = [];
+  for (const s of await db.sources.toArray()) {
+    const hit = list.find((w) => norm(w.title) === norm(s.title) && (!w.edition || w.edition === editions.get(s.editionId)));
+    if (hit) { await removeSource(db, s.id); gone.push(s.title); }
+  }
+  return gone;
+}

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { combine, libraryFile, replacedIds, sourceIdOf, unpack } from './bundle';
+import { combine, libraryFile, replacedIds, sourceIdOf, unpack, withdrawnIn } from './bundle';
 import { LibraryDB } from './db';
 import { planImport, type ImportFile } from './importer';
 import { applyImport } from './store';
@@ -62,5 +62,20 @@ describe('moving a book to its right edition on a device', () => {
     await applyImport(db, planImport(mk('3.0', { replaces: [{ title: 'Additional Rules: Arvus Lighter', version: '1.0', edition: '2.0' }] })));
     expect((await db.sources.toArray()).map((s) => s.editionId)).toEqual(['horus-heresy@3-0']);
     expect((await db.editions.toArray()).map((e) => e.name)).toEqual(['3.0']);
+  });
+});
+
+describe('a book withdrawn from the library', () => {
+  it('comes off the device; other books stay', async () => {
+    const { planImport } = await import('./importer');
+    const { applyImport, removeWithdrawn } = await import('./store');
+    const db = new LibraryDB('withdrawn');
+    const mk = (title: string) => ({ format: 'rules-library/v1', system: { name: 'Horus Heresy' }, edition: { name: '3.0' },
+      source: { title, kind: 'supplement', published: '2025-01-01' }, rules: [{ name: `${title} rule`, category: 'Special Rule', summary: 'x' }] });
+    await applyImport(db, planImport(mk('Additional Rules: Warsmith Dominus')));
+    await applyImport(db, planImport(mk('Liber Custodes')));
+    const raw = { format: 'rules-library/bundle-v1', books: [], withdrawn: [{ title: 'Additional Rules: Warsmith Dominus' }] };
+    expect(await removeWithdrawn(db, withdrawnIn(raw))).toEqual(['Additional Rules: Warsmith Dominus']);
+    expect((await db.sources.toArray()).map((s) => s.title)).toEqual(['Liber Custodes']);
   });
 });
