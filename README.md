@@ -49,6 +49,13 @@ searchable text layer, then goes to the private `codecii-sources` bucket with a 
 (supabase/functions/codecii-parse, needs the `ANTHROPIC_API_KEY` secret) and saves the merged rules-library/v1 file beside
 the PDF, checked with the importer. A fourth version number (0.9.7.5, 0.9.7.6…) marks an owner-only build with no release notice.
 
+Reading runs in six steps (src/parse2, the same code as the Add a book test model): book sheet, pages, rework, book check,
+checks in code, pictures. Rework is automatic: failed pages are read again, anything the sheet names that no page produced is
+looked for on its page, weapons read as one entry per mode are joined, and what units carry is linked to its entries (counts,
+mounts, plurals and "(X only)" handled), with one Claude look-up for whatever is still missing. Slot charts, maps and a book's
+own role badges are drawn in house style. The base army is a Quartermaster list (public/addbook/qm, used to match names) or
+none; only the Anathema Psykana template (Chris Curtis, used with permission) can be exported as a changed .qmtemplate.
+
 ## Add-ons (owner only for now)
 
 Optional books, such as fan-made armies (the Orks army list, Legacies of the Silent Sisterhood), ride in the one

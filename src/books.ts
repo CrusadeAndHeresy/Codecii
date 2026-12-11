@@ -94,10 +94,10 @@ export async function parserReady(): Promise<{ ready: boolean; model?: string; m
   return data;
 }
 
-// One page: the prompt and the page picture go to Claude; the reply text comes back.
-export async function askClaude(prompt: string, picture: Blob): Promise<string> {
-  const image = await toBase64(picture);
-  const { data, error } = await supabase.functions.invoke('codecii-parse', { body: { prompt, image } });
+// A prompt, with page pictures or none, goes to Claude; the reply text comes back.
+export async function askClaude(prompt: string, pictures: Blob | Blob[] = []): Promise<string> {
+  const images = await Promise.all((Array.isArray(pictures) ? pictures : [pictures]).map(toBase64));
+  const { data, error } = await supabase.functions.invoke('codecii-parse', { body: { prompt, images } });
   if (error) throw new Error(await errorText(error));
   if (!data?.text) throw new Error(data?.message || 'Claude sent back nothing.');
   return data.text as string;
