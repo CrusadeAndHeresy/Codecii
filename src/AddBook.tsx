@@ -286,7 +286,7 @@ function Parse({ book, getTools, onDone, onClose, onLibraryChange }: { book: Sou
       <label>Base army<select value={base} disabled={running} onChange={(e) => setBase(e.target.value)}><option value="" disabled>Choose…</option><option value="none">None: a whole new army</option>
         <optgroup label="Changes a Quartermaster army">{BASES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup></select></label>
       <label>Pages (e.g. 1-5, 9 or all)<input value={pages} onChange={(e) => setPages(e.target.value)} /></label>
-      <p className="muted small">{count} page{count === 1 ? '' : 's'} of {book.page_count}.{done ? ` ${done} already read on this device are kept; failed ones are tried again.` : ' Start with a few to check the output.'}</p>
+      <p className="muted small">{count} page{count === 1 ? '' : 's'} of {book.page_count}.{done ? ` ${done} already read on this device are kept; failed ones are tried again. Pages you list by number are read again.` : ' Start with a few to check the output.'}</p>
       <div className="bgrid">
         <button className="primary" disabled={!ready?.ready || running || !count || !base} onClick={() => void run()}>Parse</button>
         {running ? <button className="small-btn" onClick={() => stop.current?.abort()}>Stop</button> : <button className="small-btn" onClick={onClose}>Close</button>}

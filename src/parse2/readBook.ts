@@ -79,7 +79,8 @@ export async function readBook({ bookId, doc, meta, ref, refData, pagesSpec, ask
   // 2. pages
   on.step(2, 'now');
   const list = pageList(pagesSpec, total), icons = new Set((st.sheet.iconPages ?? []).map(Number));
-  const marks = list.map((n) => (st.pages[n] && !st.pages[n].failed ? 'f' : ''));
+  const named = !/^\s*(all)?\s*$/i.test(String(pagesSpec ?? ''));
+  const marks = list.map((n) => (st.pages[n] && !st.pages[n].failed && !named ? 'f' : ''));
   on.cells([...marks]);
   const readPage = async (n, focus) => {
     try {
@@ -91,12 +92,12 @@ export async function readBook({ bookId, doc, meta, ref, refData, pagesSpec, ask
       return (r.rules?.length || r.entities?.length || r.lists?.length || r.amendments?.length) ? 'f' : 'e';
     } catch (e) {
       if (signal.aborted) throw e;
-      st.pages[n] = { failed: String(e?.message || e), pdfPage: n }; save(); return 'x';
+      st.pages[n] = { failed: String(e?.message || e), pdfPage: n }; save(); return 'xf';
     }
   };
   for (let i = 0; i < list.length && !signal.aborted; i++) {
     const n = list[i];
-    if (st.pages[n] && !st.pages[n].failed) continue;
+    if (st.pages[n] && !st.pages[n].failed && !named) continue; // pages named one by one are always read again
     on.status(`Page ${n} (${i + 1} of ${list.length})${icons.has(n) ? ', with icons' : ''}`);
     marks[i] = 'now'; on.cells([...marks]);
     marks[i] = await readPage(n); on.cells([...marks]);
@@ -110,7 +111,12 @@ export async function readBook({ bookId, doc, meta, ref, refData, pagesSpec, ask
   for (let round = 0; round < 2 && !signal.aborted; round++) {
     const again = list.filter((n) => st.pages[n]?.failed);
     if (!again.length) break;
-    for (const n of again) { on.status(`Reading page ${n} again (it failed)…`); if ((await readPage(n)) !== 'x') fixed.push(`Page ${n} read on a second try.`); }
+    for (const n of again) {
+      on.status(`Reading page ${n} again (it failed)…`);
+      const mark = await readPage(n), at = list.indexOf(n);
+      if (at >= 0) { marks[at] = mark; on.cells([...marks]); }
+      if (mark !== 'xf') fixed.push(`Page ${n} read on a second try.`);
+    }
   }
   if (whole && !signal.aborted) {
     const miss = coverage(mergePages(Object.values(st.pages).filter((p) => !p.failed), st.sheet), st.sheet);
@@ -161,9 +167,9 @@ export async function readBook({ bookId, doc, meta, ref, refData, pagesSpec, ask
     pics = await buildPictures(merged, { army: st.sheet.army || meta.faction, coreIcons: art.coreIcons, fontCss: art.fontCss, renderPage: (n) => canvasOf(doc, n, 4000) });
     on.step(6, 'done');
   } catch (e) { on.step(6, 'bad'); pics = { images: [], attach: new Map(), roles: [], notes: [`The pictures were not drawn: ${e?.message || e}`] }; }
-  merged.fixed = fixed;
+  merged.fixed = [...fixed, ...(pics.fixed ?? []).map((f) => `Slot chart: ${f}`)];
   const failed = Object.values(st.pages).filter((p) => p.failed).map((p) => `page ${p.pdfPage}: ${p.failed}`);
-  return { file: bookFile(meta, merged, pics), merged, checks, fixed, failed, pics, sheet: st.sheet, pagesRead: got.map((p) => p.pdfPage), whole };
+  return { file: bookFile(meta, merged, pics), merged, checks, fixed: merged.fixed, failed, pics, sheet: st.sheet, pagesRead: got.map((p) => p.pdfPage), whole };
 }
 
 // The Quartermaster file: a full copy of the base army with this book's units, lists and detachments added.

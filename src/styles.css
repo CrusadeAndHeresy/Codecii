@@ -427,7 +427,7 @@ details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
 .warnline { border-left-color: var(--warn-line); color: var(--text); }
 .ab-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(12px, 1fr)); gap: 3px; margin: 12px 0 6px; }
 .ab-strip i { display: block; aspect-ratio: 3 / 4; border-radius: 2px; background: var(--line); }
-.ab-strip i.n { background: var(--gold); } .ab-strip i.s { background: var(--exp); } .ab-strip i.f { background: #6cc08b; } .ab-strip i.e { background: var(--muted); } .ab-strip i.x { background: var(--err-line); }
+.ab-strip i.n { background: var(--gold); } .ab-strip i.s { background: var(--exp); } .ab-strip i.f { background: #6cc08b; } .ab-strip i.e { background: var(--muted); } .ab-strip i.xf { background: var(--err-line); } /* not .x: that is the close button's class */
 .ab-strip i.now { outline: 2px solid var(--text); outline-offset: 1px; }
 .ab-ok { color: #6cc08b; } .ab-bad { color: var(--err-line); }
 .ab-issues { font-size: .85rem; color: var(--muted); padding-left: 18px; max-height: 260px; overflow: auto; }

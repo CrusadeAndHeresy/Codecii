@@ -4,6 +4,7 @@
 // slot charts from detachment slots, deployment maps from map measurements, and a book's own
 // battlefield-role icons (cut from the page, recoloured) with an explainer chart.
 import { chartSVG, mapSVG, rolesSVG, roleKey, svgToPng, ROLE_KEYS } from './houseArt';
+import { checkCharts } from './badges';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -66,7 +67,10 @@ export async function buildPictures(merged, { army, coreIcons, renderPage, fontC
     add(title, { id: `roles-${slug(army || 'army')}`, kind: 'list-design', caption: `${title} (drawn for Codecii from the book's role table)`, page: String(rk.page), mimeType: 'image/png', width: pic.width, height: pic.height, data: await png(pic) });
   }
 
-  // 2. slot charts
+  // 2. slot charts: each badge's icon is checked by its shape first (a vision read of small icons is often wrong)
+  let fixed = [];
+  try { fixed = (await checkCharts(merged, { icons, renderPage })).fixes; }
+  catch (e) { notes.push(`The slot chart icons could not be checked: ${e?.message || e}`); }
   for (const r of merged.rules) {
     const rows = arr(r.detachment?.chart?.rows).map((row) => arr(row).filter((s) => s?.role));
     if (!rows.some((x) => x.length)) continue;
@@ -81,5 +85,5 @@ export async function buildPictures(merged, { army, coreIcons, renderPage, fontC
     const ruleName = m.name || m.title;
     add(ruleName, { id: `map-${slug(ruleName)}`, kind: 'board-layout', caption: `Deployment Map: ${ruleName}`, page: m.page != null ? String(m.page) : undefined, mimeType: 'image/png', width: pic.width, height: pic.height, data: await png(pic) });
   }
-  return { images, attach, roles, notes };
+  return { images, attach, roles, notes, fixed };
 }
