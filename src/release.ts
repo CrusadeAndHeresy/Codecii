@@ -3,17 +3,15 @@
 import type { Source } from './model';
 
 export const RELEASE = {
-  version: '0.9.8',
+  version: '0.9.9',
   notes: [
-    'Library: each game folds out, with its editions newest first. Under each edition, core and official books come first, then add-ons.',
-    'Add-ons: optional books such as fan-made armies. Tap Get latest library, then Add under the edition. Only the add-ons you add come onto this device; Get latest library keeps them up to date. First up: Orks (Always Strikes First).',
-    'Armies: Quartermaster lists (.qmlist) are read exactly, with units, wargear and points, and checked against your library.',
-    'Buttons side by side are now the same size everywhere.',
+    'Additional Rules: Arvus Lighter and Additional Rules: Warsmith Dominus are 3.0 books and now sit under Edition 3.0. Get latest library and Import moves them; the old copies under 2.0 are removed.',
+    'Library: an edition with no books left is no longer listed.',
   ],
   // Books whose file was corrected: the revision a device needs. A copy with an older (or no) revision is flagged.
   books: {
-    "Additional Rules: Arvus Lighter": '2026-12-11.2',
-    "Additional Rules: Warsmith Dominus": '2026-12-11.2',
+    "Additional Rules: Arvus Lighter": '2026-12-12.1',
+    "Additional Rules: Warsmith Dominus": '2026-12-12.1',
     "Age of Darkness Core Rulebook": '2026-12-11.2',
     "Age of Darkness Rulebook FAQ & Errata": '2026-12-11.2',
     "Core Mission Pack: Imperium at War": '2026-12-11.2',

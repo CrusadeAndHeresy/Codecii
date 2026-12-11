@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { combine, libraryFile, sourceIdOf, unpack } from './bundle';
+import { combine, libraryFile, replacedIds, sourceIdOf, unpack } from './bundle';
 import { LibraryDB } from './db';
 import { planImport, type ImportFile } from './importer';
 import { applyImport } from './store';
@@ -38,5 +38,29 @@ describe('library file', () => {
   });
   it('refuses an empty library file', () => {
     expect(() => unpack({ format: 'rules-library/bundle-v1', books: [] }, 'x')).toThrow();
+  });
+});
+
+describe('a book moved to another edition', () => {
+  it('names the copy filed under the old edition, so importing it removes that copy', () => {
+    const f = { format: 'rules-library/v1', system: { name: 'Horus Heresy' }, edition: { name: '3.0' },
+      source: { title: 'Additional Rules: Arvus Lighter', kind: 'supplement', version: '1.0', published: '2025-01-01', replaces: [{ title: 'Additional Rules: Arvus Lighter', version: '1.0', edition: '2.0' }] } } as any;
+    const old = { ...f, edition: { name: '2.0' }, source: { ...f.source, replaces: undefined } };
+    expect(replacedIds(f)).toEqual([sourceIdOf(old)]);
+  });
+});
+
+describe('moving a book to its right edition on a device', () => {
+  it('removes the old copy and the edition it leaves empty', async () => {
+    const { planImport } = await import('./importer');
+    const { applyImport } = await import('./store');
+    const db = new LibraryDB('moved');
+    const mk = (ed: string, extra = {}) => ({ format: 'rules-library/v1', system: { name: 'Horus Heresy' }, edition: { name: ed },
+      source: { title: 'Additional Rules: Arvus Lighter', kind: 'supplement', version: '1.0', published: '2025-01-01', ...extra },
+      rules: [{ name: 'Flare Launchers', category: 'Wargear', summary: 'x' }] });
+    await applyImport(db, planImport(mk('2.0')));
+    await applyImport(db, planImport(mk('3.0', { replaces: [{ title: 'Additional Rules: Arvus Lighter', version: '1.0', edition: '2.0' }] })));
+    expect((await db.sources.toArray()).map((s) => s.editionId)).toEqual(['horus-heresy@3-0']);
+    expect((await db.editions.toArray()).map((e) => e.name)).toEqual(['3.0']);
   });
 });

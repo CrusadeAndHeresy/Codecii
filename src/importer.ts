@@ -13,7 +13,7 @@ export interface ImportFile {
   format: string;
   system: { name: string; publisher?: string };
   edition: { name: string; released?: string };
-  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string; revision?: string; replaces?: (string | { title: string; version?: string })[]; addon?: Addon };
+  source: { title: string; kind: SourceKind; isCore?: boolean; version?: string; published: string; revision?: string; replaces?: (string | { title: string; version?: string; edition?: string })[]; addon?: Addon };
   rules?: ImportRule[];
   amendments?: ImportAmendment[];
   entities?: ImportEntity[];
