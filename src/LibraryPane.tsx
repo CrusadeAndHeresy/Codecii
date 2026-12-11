@@ -161,7 +161,7 @@ function useImport(onDone: (editionId: string) => void) {
               )}
             </div>
           ))}
-          <div className="row" style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <div className="bgrid" style={{ marginTop: 12 }}>
             <button className="primary" disabled={busy || importable.length === 0} onClick={importAll}>
               {busy ? 'Importing…' : `Import ${importable.length} book${importable.length === 1 ? '' : 's'}`}
             </button>
