@@ -6,7 +6,8 @@ import { BUNDLE_FORMAT, combine, libraryFile, unpack, type Picked } from './bund
 import { applyImport, listPrintedDifferently, removeSource, removeSystem } from './store';
 import { keepStorage } from './backup';
 import { srcLabel } from './common';
-import { supabase } from './auth';
+import { myRole, supabase } from './auth';
+import { chosenAddons, knownAddons, pickFromLibrary, setAddonChosen } from './addons';
 
 // The shared library lives in a private bucket that only people let into Codecii can read.
 export const LATEST = { bucket: 'codecii-library', file: 'codecii-library.json' };
@@ -34,7 +35,7 @@ function useImport(onDone: (editionId: string) => void) {
     }
   };
 
-  const read = async (files: File[]) => {
+  const read = async (files: File[], filter?: (p: Picked[]) => Picked[]) => {
     setResult(undefined);
     setReading(true);
     try {
@@ -50,7 +51,7 @@ function useImport(onDone: (editionId: string) => void) {
       }
       // one book at a time: a big library file holds dozens, and checking them all at once doubles the memory a phone needs
       const out: Staged[] = [];
-      for (const p of combine(picked)) out.push(await check(p));
+      for (const p of combine(filter ? filter(picked) : picked)) out.push(await check(p));
       // two versions of the same book, neither replacing the other, would both be kept: say so
       const byTitle = new Map<string, Staged[]>();
       for (const st of out) if (st.plan) { const k = `${st.plan.edition.id}|${st.plan.source.title.toLowerCase()}`; byTitle.set(k, [...(byTitle.get(k) ?? []), st]); }
@@ -103,19 +104,20 @@ function useImport(onDone: (editionId: string) => void) {
   };
 
   // One tap on any device: download the shared library and stage it exactly like a picked file.
-  const getLatest = async () => {
+  // Add-ons in it come in only if this device chose them; `only` stages just that one add-on.
+  const getLatest = async (only?: string) => {
     setResult(undefined);
     if (typeof navigator !== 'undefined' && !navigator.onLine) { setResult('You’re offline. Getting the latest library needs a connection; your books still work as they are.'); return; }
     setReading(true);
     try {
       const { data, error } = await supabase.storage.from(LATEST.bucket).download(LATEST.file);
       if (error || !data) throw error ?? new Error('no file');
-      await read([new File([data], 'Latest library')]);
+      await read([new File([data], 'Latest library')], (p) => pickFromLibrary(p, { allowAddons: myRole() === 'owner', only }));
     } catch {
       setResult('Couldn’t get the latest library. Check you’re signed in and online, then try again.');
     } finally { setReading(false); }
   };
-  const latest = () => <button className="primary" disabled={busy || reading} onClick={getLatest}>Get latest library</button>;
+  const latest = () => <button className="primary" disabled={busy || reading} onClick={() => getLatest()}>Get latest library</button>;
 
   const chooser = (label = 'Import files') => (
     <label className="file-btn">{label}
@@ -175,7 +177,7 @@ function useImport(onDone: (editionId: string) => void) {
       )}
     </div>
   );
-  return { chooser, latest, review };
+  return { chooser, latest, review, getLatest, busy: busy || reading };
 }
 
 export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { onChange: () => void; version: number; onDone: (editionId: string) => void; onErased: () => void; onOpen: (editionId: string, nav: string) => void }) {
@@ -204,6 +206,8 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
       {!data.systems.length && <p className="muted">Nothing here yet. Choose one or more rules files (JSON or CSV). Each file replaces only its own source.</p>}
       <div className="import-top">{imp.latest()}{imp.chooser()}</div>
       {imp.review}
+      {myRole() === 'owner' && <Addons sources={data.sources} busy={imp.busy} add={(id) => { setAddonChosen(id, true); imp.getLatest(id); }}
+        remove={async (id) => { setAddonChosen(id, false); if (data.sources.some((s) => s.id === id)) await removeSource(db, id); onChange(); }} />}
       {data.systems.map((sys) => (
         <section key={sys.id}>
           <div className="src-row"><h3>{sys.name}</h3>
@@ -214,7 +218,7 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
             <div key={ed.id} className="edition"><div className="muted">Edition {ed.name}</div>
               <ul className="plain">{data.sources.filter((s) => s.editionId === ed.id).sort((a, b) => a.published.localeCompare(b.published)).map((s) => (
                 <li key={s.id} className="src-row">
-                  <span className="src-text"><span>{srcLabel(s)}</span><span className="muted small">{s.kind}{s.isCore ? ' · core' : ''} · {s.published} · {data.counts.get(s.id) ?? 0} entries</span></span>
+                  <span className="src-text"><span>{srcLabel(s)}</span><span className="muted small">{s.kind}{s.isCore ? ' · core' : ''}{s.addon ? ` · ${s.addon.type === 'fan' ? 'fan-made' : 'official'} add-on${s.addon.name ? ` by ${s.addon.name}` : ''}` : ''} · {s.published} · {data.counts.get(s.id) ?? 0} entries</span></span>
                   {confirmRow(`src:${s.id}`, 'Remove', async () => { await removeSource(db, s.id); onChange(); })}
                 </li>
               ))}</ul>
@@ -238,5 +242,33 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
       ))}
       {data.systems.length > 0 && <div className="import-top">{imp.latest()}{imp.chooser()}</div>}
     </div>
+  );
+}
+
+// Optional books from the library file. Owner only while it's tried out.
+function Addons({ sources, busy, add, remove }: { sources: Source[]; busy: boolean; add: (id: string) => void; remove: (id: string) => Promise<void> }) {
+  const [, redraw] = useState(0);
+  const [confirm, setConfirm] = useState<string>();
+  const known = knownAddons(), chosen = chosenAddons();
+  const installed = sources.filter((s) => s.addon);
+  const rows = [...known.map((k) => ({ ...k, here: installed.some((s) => s.id === k.id) })),
+    ...installed.filter((s) => !known.some((k) => k.id === s.id)).map((s) => ({ id: s.id, title: s.title, version: s.version, type: s.addon!.type, name: s.addon!.name, published: s.published, kb: 0, summary: 'imported from a file', here: true }))];
+  return (
+    <section className="addons">
+      <h3>Add-ons</h3>
+      <p className="muted small">Optional books in the library, such as fan-made armies. This device has only the ones you add; Get latest library keeps them up to date.</p>
+      {!rows.length && <p className="muted small">No add-ons seen yet. Tap Get latest library to see what's offered.</p>}
+      <ul className="plain">{rows.map((r) => (
+        <li key={r.id} className="src-row">
+          <span className="src-text"><span>{r.title}{r.version ? ` v${r.version}` : ''}</span>
+            <span className="muted small">{r.type === 'fan' ? 'Fan-made' : 'Official'}{r.name ? ` by ${r.name}` : ''}{r.summary ? ` · ${r.summary}` : ''}{r.kb ? ` · ${r.kb >= 1024 ? `${(r.kb / 1024).toFixed(1)} MB` : `${r.kb} KB`}` : ''}{!r.here && chosen.has(r.id) ? ' · chosen, not imported yet' : ''}</span></span>
+          {r.here
+            ? (confirm === r.id
+              ? <span className="btns"><button className="small-btn danger" onClick={async () => { await remove(r.id); setConfirm(undefined); redraw((n) => n + 1); }}>Remove</button><button className="small-btn" onClick={() => setConfirm(undefined)}>Keep</button></span>
+              : <button className="small-btn" onClick={() => setConfirm(r.id)}>Remove</button>)
+            : <button className="small-btn" disabled={busy} onClick={() => add(r.id)}>Add</button>}
+        </li>
+      ))}</ul>
+    </section>
   );
 }

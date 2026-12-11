@@ -49,8 +49,15 @@ searchable text layer, then goes to the private `codecii-sources` bucket with a 
 (supabase/functions/codecii-parse, needs the `ANTHROPIC_API_KEY` secret) and saves the merged rules-library/v1 file beside
 the PDF, checked with the importer. A fourth version number (0.9.7.5, 0.9.7.6…) marks an owner-only build with no release notice.
 
+## Add-ons (owner only for now)
+
+Optional books, such as fan-made armies (the Orks army list, Legacies of the Silent Sisterhood), ride in the one
+library file with `"addon": { "type": "fan" | "official", "name": author }` in their `source`. Get latest library brings
+in the core books and only the add-ons a device has chosen. Library → Add-ons lists what the library offers, with Add
+(stages just that book) and Remove. The choice is kept on each device. Others don't see add-ons yet.
+
 ## Quartermaster lists (owner only for now)
 Army reads `.qmlist` files exactly (src/quartermaster.ts): units, model counts, wargear and points come from the file, with
 names written the way list apps print them. The owner gets a check on the army page: units matched, wargear matched only by
-a close name, and wargear not in the library. Horus Heresy 3.0 data in Quartermaster comes from templates by Chris Curtis.
+a close name, and wargear not in the library. Quartermaster's Horus Heresy 3.0 templates have their own authors; the Anathema Psykana template used for exports is by Chris Curtis, used with permission.
 
