@@ -8,9 +8,10 @@ export const CATEGORIES = ['Core Rule', 'Special Rule', 'Weapon Trait', 'Wargear
   'Auxiliary Detachment', 'Apex Detachment', 'Rite of War', 'Mission', 'Mission Special Rule', 'Deployment Map', 'Psychic Power',
   'Warlord Trait', 'Reaction'];
 
-export function pagePrompt({ system, edition, title, pdfPage, text }) {
+export function pagePrompt({ system, edition, title, faction, pdfPage, text }) {
   return `You are reading one page of a tabletop wargame rulebook so its rules can go into Codecii, a private rules library app.
 Book: "${title}" (${system} ${edition}). This is page ${pdfPage} of the PDF. The picture of the page is attached.
+${faction ? `The book's army is "${faction}". Use exactly that as "faction" for every rule and entry that belongs to it; use another name only when the page clearly names a different army. Never use the book's title as a faction.` : 'Use the army name printed on the page as "faction", the same spelling every time. Never use the book\'s title as a faction.'}
 
 Reply with ONLY one JSON object, no other words:
 {"page":"<page number printed on the page, or \\"pdf ${pdfPage}\\" if none>","rules":[],"entities":[],"amendments":[],"unreadable":[]}
@@ -30,6 +31,8 @@ entities: one object per unit, weapon or piece of wargear:
   "options": [each option as one short line in your own words, with its points], "continued": true if it runs over a page}
  A unit with several profile lines uses "profiles": [{"names":[], "stats":{}, "rules":[], "unitType", "subTypes":[], "wargear":[]}] instead of one "stats".
  A weapon's stats keep the printed column names (for example R, FP, RS, AP, D); its special rules go in "rules".
+ A weapon with several modes or parts gets one entry per profile, named "Weapon - Mode" (for example "Combi-Flamer - Bolter", "Plasma Pistol - Maximal"); never put a mode in brackets, because brackets mean a value such as (4+).
+ A line in a weapons list that only gives a name and points, with no profile, is not an entry: leave it out.
 
 amendments: only on FAQ or errata pages: {"rule", "type": "replace"|"insert"|"delete"|"clarification", "find", "text", "question"}.
 
@@ -79,10 +82,23 @@ export function mergePages(pages) {
     for (const a of p.amendments) if (a?.rule && a.type) amendments.push({ ...a, page: a.page ?? page });
     for (const u of p.unreadable) unreadable.push(`page ${page}: ${u}`);
   }
+  // "Bolter (Primary)" would clash with "Bolter" in the importer, which reads brackets as a value: make it "Bolter - Primary"
+  const ents = [...entities.values()].map((e) => {
+    const m = /^(.*?)\s*\(([A-Za-z][A-Za-z '-]*)\)\s*$/.exec(e.name);
+    return m && !/^[XYN]$/.test(m[2]) ? { ...e, name: `${m[1]} - ${m[2]}` } : e;
+  });
+  // profile lines named after a different unit usually mean a misread (or a slip in the book): flag them to check
+  const checks = [];
+  for (const e of ents) {
+    if (e.type !== 'unit' || !Array.isArray(e.profiles)) continue;
+    const own = new Set(String(e.name).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !['cadre', 'squad', 'unit', 'covenant', 'retinue'].includes(w)));
+    const odd = e.profiles.flatMap((p) => arr(p.names)).filter((n) => own.size && ![...own].some((w) => String(n).toLowerCase().includes(w)) && ![e.composition, ...arr(e.options)].some((t) => String(t ?? '').toLowerCase().includes(String(n).toLowerCase())));
+    if (odd.length) checks.push(`${e.name} (page ${e.page}) has profile lines named ${odd.join(', ')}: check against the book.`);
+  }
   return {
     rules: [...rules.values()].map((r) => clean({ ...r, fullText: undefined, parameters: arr(r.parameters).filter((x) => x?.name), related: arr(r.related) })),
-    entities: [...entities.values()].map((e) => clean({ ...e, rules: arr(e.rules) })).map((e) => ({ rules: [], ...e })),
-    amendments, unreadable, duplicates,
+    entities: ents.map((e) => clean({ ...e, rules: arr(e.rules) })).map((e) => ({ rules: [], ...e })),
+    amendments, unreadable, duplicates, checks,
   };
 }
 

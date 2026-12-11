@@ -121,7 +121,7 @@ export default function App() {
       {tab === 'library' && <LibraryPane onChange={bump} version={version} onDone={(edId) => { setEditionId(edId); bump(); }} onErased={() => { setTray([]); setStack([]); bump(); }}
         onOpen={(edId, n) => { setEditionId(edId); setTab('search'); openFresh(n); }} />}
       {tab === 'about' && <AboutPane onErased={() => { setTray([]); setStack([]); bump(); }} onAddBook={() => setTab('addbook')} />}
-      {tab === 'addbook' && <Suspense fallback={<div className="empty">Loading…</div>}><AddBook onBack={() => setTab('about')} /></Suspense>}
+      {tab === 'addbook' && <Suspense fallback={<div className="empty">Loading…</div>}><AddBook onBack={() => setTab('about')} onLibraryChange={(edId) => { setEditionId(edId); bump(); }} /></Suspense>}
     </>
   );
   const onRules = tab === 'search' || tab === 'army' || tab === 'game';
