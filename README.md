@@ -49,3 +49,8 @@ searchable text layer, then goes to the private `codecii-sources` bucket with a 
 (supabase/functions/codecii-parse, needs the `ANTHROPIC_API_KEY` secret) and saves the merged rules-library/v1 file beside
 the PDF, checked with the importer. A fourth version number (0.9.7.5, 0.9.7.6…) marks an owner-only build with no release notice.
 
+## Quartermaster lists (owner only for now)
+Army reads `.qmlist` files exactly (src/quartermaster.ts): units, model counts, wargear and points come from the file, with
+names written the way list apps print them. The owner gets a check on the army page: units matched, wargear matched only by
+a close name, and wargear not in the library. Horus Heresy 3.0 data in Quartermaster comes from templates by Chris Curtis.
+

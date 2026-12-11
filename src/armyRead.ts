@@ -4,6 +4,8 @@
 import { ListReader } from './listReader';
 import type { Reading } from './army';
 import { isNewRecruitText, readNewRecruitText, readRosterText, unzipFirst } from './newRecruit';
+import { isQmList, readQmList } from './quartermaster';
+import { myRole } from './auth';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const base = () => `${import.meta.env.BASE_URL}vendor/`;
@@ -78,6 +80,12 @@ export async function readArmyFiles(files: File[], say: (m: string) => void): Pr
   if (files.length > 1 || isImage(f)) {
     if (!files.every(isImage)) throw new Error('Choose either one list file or one or more screenshots.');
     return readArmyText(await ocrImages(files, say), 'Imported list', true);
+  }
+  // Quartermaster lists: being tried by the owner first
+  if (/\.qmlist$/i.test(f.name) || (/\.(plist|xml)$/i.test(f.name) && isQmList(await f.text()))) {
+    if (myRole() !== 'owner') throw new Error('Quartermaster lists (.qmlist) are coming soon. For now, share the list from Quartermaster as a PDF.');
+    say('Reading the Quartermaster list…');
+    return readQmList(await f.text());
   }
   if (/\.rosz$/i.test(f.name)) {
     say('Reading the roster…');
