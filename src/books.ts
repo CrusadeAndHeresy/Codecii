@@ -69,8 +69,12 @@ export async function saveResult(book: SourceFile, json: string, pages: number[]
   const resultPath = book.storage_path.replace(/\.pdf$/i, '') + '.json';
   const up = await supabase.storage.from(BUCKET).upload(resultPath, new Blob([json], { type: 'application/json' }), { contentType: 'application/json', upsert: true });
   fail('Could not save the parse', up.error);
-  const { error } = await supabase.from('cdc_source_files').update({ parse_status: status, parsed_pages: pages, result_path: resultPath, parse_note: note || null }).eq('id', book.id);
+  const { data, error } = await supabase.from('cdc_source_files').update({ parse_status: status, parsed_pages: pages, result_path: resultPath, parse_note: note || null }).eq('id', book.id).select('id');
   fail('Saved the parse, but could not update the record', error);
+  if (!data?.length) {
+    await supabase.storage.from(BUCKET).remove([resultPath]);
+    throw new Error('This book was removed while it was being parsed, so the parse was not kept.');
+  }
 }
 
 export async function setStatus(id: string, parse_status: SourceFile['parse_status'], parse_note?: string) {

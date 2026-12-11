@@ -47,5 +47,5 @@ from them. The PDF is compressed on the device (pdf.js + pdf-lib + Tesseract, se
 searchable text layer, then goes to the private `codecii-sources` bucket with a row in `cdc_source_files`
 (supabase/migrations/0005_source_files.sql). Parse sends chosen pages to Claude through the `codecii-parse` edge function
 (supabase/functions/codecii-parse, needs the `ANTHROPIC_API_KEY` secret) and saves the merged rules-library/v1 file beside
-the PDF, checked with the importer. A fourth version number (0.9.7.5) marks an owner-only build with no release notice.
+the PDF, checked with the importer. A fourth version number (0.9.7.5, 0.9.7.6…) marks an owner-only build with no release notice.
 

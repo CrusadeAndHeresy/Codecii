@@ -187,6 +187,10 @@ export async function probeBook(file, { libs, samples = 4, quality = 0.68, signa
         const cap = 72 * Math.sqrt(MAX_CANVAS_PIXELS / area);
         return Math.max(40, Math.floor(Math.min(dpi, MAX_DPI, cap) / 5) * 5);
       },
+      // roughly how big the file comes out at a resolution (bytes); used to show what black and white saves
+      sizeFor(dpi, grayscale) {
+        return n * (grayscale ? bpp.gray : bpp.colour) * area * (dpi / 72) ** 2 / RESERVE;
+      },
     };
   } finally { doc.destroy(); }
 }
