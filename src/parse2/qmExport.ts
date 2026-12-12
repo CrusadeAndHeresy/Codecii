@@ -53,13 +53,16 @@ export function qmUnit(u, ctx) {
   const models = Math.max(1, u.cost?.models ?? 1);
   const extra = arr(u.cost?.extra)[0];
   // the first profile is usually the leader on its own line; a squad's body is the profile the extra models buy
-  const body = extra ? profiles.find((p) => arr(p.names).some((n) => key(n) === key(extra.model))) ?? profiles[profiles.length - 1] : profiles[0];
+  const body = (extra && profiles.find((p) => arr(p.names).some((n) => key(n) === key(extra.model)))) ?? profiles[profiles.length - 1];
   const leaders = profiles.filter((p) => p !== body);
   const squad = models > 1 || !!extra;
-  const perModel = extra?.points ?? (squad ? 0 : u.cost?.base ?? 0);
-  const leaderCount = squad ? leaders.length : 0;
-  const bodyCount = squad ? Math.max(0, models - leaderCount) : 1;
-  const leaderPts = squad && leaderCount ? Math.max(0, ((u.cost?.base ?? 0) - perModel * bodyCount) / leaderCount) : 0;
+  const baseCost = Number(u.cost?.base) || 0;
+  // leaders take one model each of the starting count; the rest are the body. A fixed-size squad with no price per extra
+  // model shares its cost evenly, so neither the body nor the leaders come out at 0 points.
+  const leaderCount = squad ? Math.min(leaders.length, Math.max(0, models - 1)) : 0;
+  const bodyCount = squad ? Math.max(1, models - leaderCount) : 1;
+  const perModel = extra?.points != null ? Number(extra.points) : (squad ? baseCost / models : baseCost);
+  const leaderPts = squad && leaderCount ? Math.max(0, (baseCost - perModel * bodyCount) / leaderCount) : 0;
   const unit = {
     Name: u.name,
     'Plural Name': squad && body?.names?.[0] ? `${body.names[0]}s` : undefined,
@@ -68,7 +71,8 @@ export function qmUnit(u, ctx) {
     Stats: statString(body?.stats ?? profiles[0]?.stats),
     'Special Rules': rulesString(u, ctx.traits, body),
   };
-  if (squad && leaders.length) unit.Command = [leaders.map((p, i) => ({ Additional: true, Count: 1, Default: i === 0, Maximum: real(1), Name: arr(p.names)[0] ?? 'Leader', Points: real(leaderPts), 'Special Rules': `${p.unitType || u.unitType || 'Infantry'}${arr(p.subTypes).length ? ` (${p.subTypes.join(', ')})` : ''}`, Stats: statString(p.stats) }))];
+  // every leader the unit comes with is in it: one group each, not one either/or group
+  if (squad && leaderCount) unit.Command = leaders.slice(0, leaderCount).map((p) => [{ Additional: true, Count: 1, Default: true, Maximum: real(1), Name: arr(p.names)[0] ?? 'Leader', Points: real(leaderPts), 'Special Rules': `${p.unitType || u.unitType || 'Infantry'}${arr(p.subTypes).length ? ` (${p.subTypes.join(', ')})` : ''}`, Stats: statString(p.stats) }]);
   // what the unit comes with: one group per item, already equipped
   // (an item an option swaps away is shown once, in that option's group)
   const swapped = new Set(arr(u.options).flatMap((o) => arr(o.replaces)).map(key));
@@ -97,17 +101,23 @@ export function buildTemplate({ base, borrowed, merged, sheet, title, credit }) 
   const d = new Date();
   t.Version = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   const classes = new Map(t.Organisation.map((o) => [o.Class, o]));
+  // a book's role names ("War-engines", "Lords of War") matched to the template's sections ("War-engine", "Lord of War")
+  const roleWord = (s) => key(s).replace(/\blords\b/, 'lord').replace(/s$/, '');
+  const classFor = (role) => (role ? t.Organisation.find((o) => roleWord(o.Class) === roleWord(role)) : undefined);
   const have = new Set(t.Organisation.flatMap((o) => arr(o.Units).map((u) => key(u.Name))));
-  // the base army's own faction words go first in every unit's rules ("Loyalist, Anathema Psykana, Talons of the Emperor")
-  const sample = t.Organisation.flatMap((o) => arr(o.Units)).find((u) => u['Special Rules']);
-  const traits = String(sample?.['Special Rules'] ?? '').split(';')[0].replace(/,\s*Investigatus-Militant/, '').trim();
+  // the base army's own faction words go first in every unit's rules ("Loyalist, Anathema Psykana, Talons of the Emperor"):
+  // the words every unit of the base army shares, so one unit's own extras don't spread to the new units
+  const traitSets = t.Organisation.filter((o) => !/detachment/i.test(o.Class)).flatMap((o) => arr(o.Units))
+    .map((u) => String(u['Special Rules'] ?? '').split(';')[0].split(',').map((x) => x.trim()).filter(Boolean)).filter((xs) => xs.length);
+  const traits = traitSets.length ? traitSets[0].filter((tr) => traitSets.every((xs) => xs.includes(tr))).join(', ') : '';
   const ctx = { army: base['Army List Name'], traits };
 
   for (const u of merged.entities.filter((e) => e.type === 'unit')) {
     if (have.has(key(u.name))) { report.skipped.push(`${u.name} (already in ${base['Army List Name']}; changes listed below)`); continue; }
-    const role = classes.has(u.role) ? u.role : null;
-    if (!role) { report.skipped.push(`${u.name} (no role, so it can't be placed: set its role and export again)`); continue; }
-    classes.get(role).Units = [...arr(classes.get(role).Units), qmUnit(u, ctx)];
+    const cls = classFor(u.role);
+    if (!cls) { report.skipped.push(`${u.name} (${u.role ? `no "${u.role}" section in ${base['Army List Name']}` : "no role, so it can't be placed: set its role and export again"})`); continue; }
+    const role = cls.Class;
+    cls.Units = [...arr(cls.Units), qmUnit(u, ctx)];
     have.add(key(u.name));
     report.added.push(`${u.name} (${role})`);
   }
@@ -122,7 +132,9 @@ export function buildTemplate({ base, borrowed, merged, sheet, title, credit }) 
     if (unit.Command) unit.Command = unit.Command.map((g) => g.filter(keep)).filter((g) => g.length);
     if (unit.Equipment) unit.Equipment = unit.Equipment.map((g) => g.filter(keep)).filter((g) => g.length);
     if (!unit.Command?.length) delete unit.Command;
-    classes.get(b.role).Units = [...arr(classes.get(b.role).Units), unit];
+    const into = classFor(b.role);
+    if (!into) { report.skipped.push(`${b.unit.Name} (no "${b.role}" section in ${base['Army List Name']})`); continue; }
+    into.Units = [...arr(into.Units), unit];
     have.add(key(b.unit.Name));
     report.borrowed.push(`${b.unit.Name} (${b.role}, from ${b.from})`);
   }
@@ -136,7 +148,8 @@ export function buildTemplate({ base, borrowed, merged, sheet, title, credit }) 
   // detachments the book adds
   for (const r of merged.rules.filter((x) => x.detachment && arr(x.detachment.slots).length)) {
     if (have.has(key(r.name))) continue;
-    const cls = /apex/i.test(r.category) ? 'Apex Detachments' : 'Auxiliary Detachments';
+    const cls = /apex/i.test(r.category) ? 'Apex Detachments' : /primary/i.test(r.category) ? 'Detachments' : 'Auxiliary Detachments';
+    if (!classes.get(cls)) { report.skipped.push(`${r.name} (no "${cls}" section in ${base['Army List Name']})`); continue; }
     const roleOf = (n) => merged.entities.find((e) => e.type === 'unit' && key(e.name) === key(n))?.role;
     const link = [...new Set(arr(r.detachment.unlockedBy).map(roleOf).filter(Boolean))];
     classes.get(cls).Units = [...arr(classes.get(cls).Units), {

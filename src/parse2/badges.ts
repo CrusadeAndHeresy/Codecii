@@ -54,6 +54,32 @@ function glyphOf(isInk, w, h, box) {
   return m;
 }
 
+// Ink in a cut of the page: dark on light, or light on dark (a badge on a dark banner). The cut-off between ink and paper
+// is worked out from the cut itself (Otsu), so grey print and aged paper still separate; it is kept to a sensible range.
+export function inkOf(px, w, h) {
+  const n = w * h, lum = new Uint8Array(n), hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) { const y = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]); lum[i] = y; hist[y]++; }
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sumB = 0, wB = 0, best = -1, cut = 150;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue;
+    const wF = n - wB; if (!wF) break;
+    sumB += t * hist[t];
+    const v = wB * wF * ((sumB / wB) - (sum - sumB) / wF) ** 2;
+    if (v > best) { best = v; cut = t; }
+  }
+  cut = Math.min(200, Math.max(90, cut));
+  // light ink on a dark ground: the cut's edge is mostly dark
+  let dark = 0, edge = 0;
+  for (let x = 0; x < w; x++) { dark += (lum[x] < cut) + (lum[(h - 1) * w + x] < cut); edge += 2; }
+  for (let y = 1; y < h - 1; y++) { dark += (lum[y * w] < cut) + (lum[y * w + w - 1] < cut); edge += 2; }
+  const light = dark / edge > 0.6;
+  const ink = new Uint8Array(n);
+  for (let i = 0; i < n; i++) ink[i] = (light ? lum[i] > cut : lum[i] < cut) ? 1 : 0;
+  ink.light = light; ink.lum = lum;
+  return ink;
+}
+
 // One badge from the page. box: [x0, y0, x1, y1] as fractions of the page.
 export function readBadge(canvas, box) {
   const [x0, y0, x1, y1] = arr(box).map(Number);
@@ -63,8 +89,7 @@ export function readBadge(canvas, box) {
   const w = Math.min(W - sx, Math.ceil((x1 - x0 + 2 * pw) * W)), h = Math.min(H - sy, Math.ceil((y1 - y0 + 2 * ph) * H));
   if (w < 12 || h < 12) return null;
   const px = canvas.getContext('2d').getImageData(sx, sy, w, h).data;
-  const ink = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) ink[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2] < 150 ? 1 : 0;
+  const ink = inkOf(px, w, h);
   // connected parts; the ring (with any spikes) is the part with the biggest box
   const lab = new Int32Array(w * h).fill(-1), parts = [];
   for (let i = 0; i < w * h; i++) {
@@ -100,10 +125,11 @@ export function readBadge(canvas, box) {
     let sc = 0; for (let d = minR; d <= maxR; d++) if (all[d] > 12) sc = Math.max(sc, hit[d] / all[d] + d * 1e-4);
     if (sc > bestScore) { bestScore = sc; cx = bx + dx; cy = by + dy; }
   }
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { // and finer around the best
-    const { hit, all } = profile(cx + dx, cy + dy);
+  const ox = cx, oy = cy; // and finer around the best (from a fixed point, so the search doesn't wander)
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const { hit, all } = profile(ox + dx, oy + dy);
     let sc = 0; for (let d = minR; d <= maxR; d++) if (all[d] > 12) sc = Math.max(sc, hit[d] / all[d] + d * 1e-4);
-    if (sc > bestScore) { bestScore = sc; cx += dx; cy += dy; }
+    if (sc > bestScore) { bestScore = sc; cx = ox + dx; cy = oy + dy; }
   }
   const { hit, all } = profile(cx, cy);
   let outer = -1;
@@ -148,31 +174,44 @@ export function bestRole(badge, masks, said) {
   return { key: a.key, score: a.s, sure: false };
 }
 
-// Every boxed badge in the draft's slot charts: read its shape and correct the role (and Prime) where the shape is clear.
-// renderPage(pdfPage) → canvas. names: role key → the name to write (the book's own role names, or the standard ones).
-export async function checkCharts(m, { icons, renderPage, names = {} }) {
-  const fixes = [];
+// Every boxed badge in the draft (slot chart badges and the role badge by each unit's name): read its shape and correct the
+// role, and a chart badge's Prime, where the shape is clear. Pages are drawn one at a time and let go before the next, so a
+// long book never holds more than one large page in memory. renderPage(pdfPage) → canvas.
+// names: role key → the name to write (the book's own role names; otherwise the standard ones).
+export async function checkBadges(m, { icons, renderPage, names = {} }) {
+  const chartFixes = [], unitFixes = [], byPage = new Map();
+  const push = (n, job) => { if (!n) return; if (!byPage.has(n)) byPage.set(n, []); byPage.get(n).push(job); };
   const charts = m.rules.filter((r) => arr(r.detachment?.chart?.rows).some((row) => arr(row).some((b) => b?.box)));
-  if (!charts.length) return { m, fixes };
+  for (const r of charts) push(r.detachment.chart.pdfPage, { r });
+  for (const u of m.entities) if (u.type === 'unit' && u.roleIcon?.box && u.roleIcon.pdfPage) push(u.roleIcon.pdfPage, { u });
+  if (!byPage.size) return { m, fixes: [] };
   const masks = await iconMasks(icons);
-  const pages = new Map();
-  for (const r of charts) {
-    const n = r.detachment.chart.pdfPage;
-    if (!n) continue;
-    if (!pages.has(n)) pages.set(n, await renderPage(n));
-    const canvas = pages.get(n);
-    r.detachment.chart.rows.forEach((row, i) => arr(row).forEach((b, j) => {
-      if (!b?.box) return;
-      const seen = readBadge(canvas, b.box);
-      if (!seen) return;
-      const best = bestRole(seen, masks, roleKey(b.role));
-      if (!best) return; // shape not clear: the read stands
-      const was = `${b.role}${b.prime ? ' (Prime)' : ''}`;
-      if (best.key !== roleKey(b.role)) b.role = names[best.key] ?? ROLE_KEYS[best.key] ?? b.role;
-      b.prime = seen.prime;
-      const now = `${b.role}${b.prime ? ' (Prime)' : ''}`;
-      if (now !== was) fixes.push(`${r.name}, row ${i + 1} badge ${j + 1}: read as ${was}, the icon is ${now}${best && !best.sure ? ' (close call: check it)' : ''}.`);
-    }));
+  const nameOf = (k) => names[k] ?? ROLE_KEYS[k];
+  for (const [n, jobs] of byPage) {
+    const canvas = await renderPage(n);
+    try {
+      for (const { r, u } of jobs) {
+        if (r) r.detachment.chart.rows.forEach((row, i) => arr(row).forEach((b, j) => {
+          if (!b?.box) return;
+          const seen = readBadge(canvas, b.box);
+          const best = seen && bestRole(seen, masks, roleKey(b.role));
+          if (!best) return; // shape not clear: the read stands
+          const was = `${b.role}${b.prime ? ' (Prime)' : ''}`;
+          if (best.key !== roleKey(b.role)) b.role = nameOf(best.key) ?? b.role;
+          b.prime = seen.prime;
+          const now = `${b.role}${b.prime ? ' (Prime)' : ''}`;
+          if (now !== was) chartFixes.push(`${r.name}, row ${i + 1} badge ${j + 1}: read as ${was}, the icon is ${now}${best.sure ? '' : ' (close call: check it)'}.`);
+        }));
+        if (u) {
+          const seen = readBadge(canvas, u.roleIcon.box);
+          const best = seen && bestRole(seen, masks, roleKey(u.role ?? ''));
+          if (!best) continue;
+          const name = nameOf(best.key);
+          if (best.sure) u.roleChecked = true; // a clear badge: detachment slot limits won't overrule it
+          if (name && roleKey(u.role ?? '') !== best.key) { unitFixes.push(`${u.name}: read as ${u.role ?? 'no role'}, the badge is ${name}${best.sure ? '' : ' (close call: check it)'}.`); u.role = name; }
+        }
+      }
+    } finally { canvas.width = canvas.height = 0; }
   }
   // the slot list follows the chart (each role once, with its count and any "only" limit the text gave)
   for (const r of charts) {
@@ -180,25 +219,5 @@ export async function checkCharts(m, { icons, renderPage, names = {} }) {
     for (const b of r.detachment.chart.rows.flat()) if (b?.role) { const x = by.get(b.role) ?? { count: 0, prime: 0 }; x.count++; if (b.prime) x.prime++; by.set(b.role, x); }
     r.detachment.slots = [...by].map(([role, x]) => { const was = old.find((o) => roleKey(o.role) === roleKey(role)); return { role, count: x.count, ...(x.prime ? { prime: x.prime } : {}), only: arr(was?.only) }; });
   }
-  for (const c of pages.values()) c.width = c.height = 0;
-  return { m, fixes };
-}
-
-// The role badge printed by each unit's name, read by its shape the same way.
-export async function checkUnitRoles(m, { icons, renderPage }) {
-  const fixes = [];
-  const units = m.entities.filter((e) => e.type === 'unit' && e.roleIcon?.box && e.roleIcon.pdfPage);
-  if (!units.length) return { m, fixes };
-  const masks = await iconMasks(icons), pages = new Map();
-  for (const u of units) {
-    const n = u.roleIcon.pdfPage;
-    if (!pages.has(n)) pages.set(n, await renderPage(n));
-    const seen = readBadge(pages.get(n), u.roleIcon.box);
-    const best = seen && bestRole(seen, masks, roleKey(u.role ?? ''));
-    if (!best) continue;
-    const name = ROLE_KEYS[best.key];
-    if (name && roleKey(u.role ?? '') !== best.key) { fixes.push(`${u.name}: read as ${u.role ?? 'no role'}, the badge is ${name}${best.sure ? '' : ' (close call: check it)'}.`); u.role = name; }
-  }
-  for (const c of pages.values()) c.width = c.height = 0;
-  return { m, fixes };
+  return { m, chartFixes, unitFixes };
 }

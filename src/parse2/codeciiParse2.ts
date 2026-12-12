@@ -15,10 +15,27 @@ const key = (s) => norm(s).replace(/\s*\([^)]*\)\s*$/, '').trim();
 export const ROLES = ['High Command', 'Command', 'Retinue', 'Elites', 'Heavy Assault', 'Troops', 'Support', 'War-engine', 'Transport', 'Heavy Transport', 'Recon', 'Fast Attack', 'Armour', 'Lord of War'];
 export const CATEGORIES = ['Core Rule', 'Special Rule', 'Weapon Trait', 'Wargear', 'Model Type', 'Model Sub-Type', 'Primary Detachment', 'Auxiliary Detachment', 'Apex Detachment', 'Rite of War', 'Mission', 'Mission Special Rule', 'Deployment Map', 'Psychic Power', 'Warlord Trait', 'Reaction'];
 
+// The JSON object in a reply: inside a ```json fence if there is one, otherwise the first balanced {…}, so words with
+// braces before or after it don't spoil it.
 export function readJson(text) {
-  const s = String(text), a = s.indexOf('{'), b = s.lastIndexOf('}');
-  if (a < 0 || b <= a) throw new Error('The reply had no JSON in it.');
-  return JSON.parse(s.slice(a, b + 1));
+  const raw = String(text);
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(raw);
+  const s = fenced && fenced[1].includes('{') ? fenced[1] : raw;
+  let cut = false;
+  // try each { in turn: the first one that opens a whole, valid object is the reply
+  for (let start = s.indexOf('{'); start >= 0; start = s.indexOf('{', start + 1)) {
+    let depth = 0, inStr = false, esc = false, end = -1;
+    for (let i = start; i < s.length; i++) {
+      const ch = s[i];
+      if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}' && --depth === 0) { end = i; break; }
+    }
+    if (end < 0) { cut = true; continue; }
+    try { return JSON.parse(s.slice(start, end + 1)); } catch { /* words in braces, not the reply: try the next { */ }
+  }
+  throw new Error(cut ? 'The reply\'s JSON was cut off.' : 'The reply had no JSON in it.');
 }
 
 // ---------- the base army, from a Quartermaster template, as a short reference ----------
@@ -39,10 +56,12 @@ export function sheetPrompt({ title, system, edition, faction, ref, pages }) {
   return `You are preparing to read a tabletop wargame book, "${title}" (${system} ${edition}), into Codecii, a private rules library.
 Below is the text of every page (it may contain recognition errors). ${ref.army ? `It changes or adds to the army "${ref.army}", whose units are:
 ${ref.units.map((u) => `- ${u.name} (${u.role}; models: ${u.models.join(', ')})`).join('\n')}` : 'It is a whole army list of its own.'}
-${faction ? `The book's army is "${faction}".` : ''}
+${faction ? `The book's army is "${faction}".` : 'The book covers the whole game, not one army: use null for "army" unless the book is clearly one army.'}
 
 Reply with ONLY one JSON object, no other words:
-{"army": the army name to use everywhere,
+{"army": the army name to use everywhere, or null,
+ "published": the book's own date (a printed publication, version or "last updated" date) as YYYY-MM-DD, or null if none is printed,
+ "version": the version printed (e.g. "1.3"), or null,
  "units": [{"name": exactly as printed (the most common spelling), "role": one of ${ROLES.map((r) => `"${r}"`).join(', ')} or null if not shown, "page": n, "basedOn": a base army unit it is a version of, or null}],
  "weapons": [{"name", "page"}], "lists": [{"name": a named weapon or wargear list such as "Anathema Melee Weapons", "page"}],
  "rules": [{"name", "page"}] (rules this book defines, not ones it only mentions), "mentioned": [rule names used but not defined here],
@@ -51,7 +70,8 @@ Reply with ONLY one JSON object, no other words:
  "otherUnits": [units from other armies the book names, such as a transport],
  "spellings": [{"use": the spelling to use, "also": [other spellings found]}],
  "iconPages": [page numbers that show slot charts, role icons, deployment maps or other information only in pictures],
- "examples": [{"name": an example army or detachment printed in the book, "page", "points": its printed total or null}]}
+ "examples": [{"name": an example army or detachment printed in the book, "page", "points": its printed total or null}],
+ "exampleOnly": [names of units, weapons or wargear that appear only in worked examples explaining rules, not for players to use]}
 
 ${pages.map((p) => `=== PDF page ${p.n} ===\n${String(p.text).slice(0, 3500)}`).join('\n')}`;
 }
@@ -61,7 +81,7 @@ export function pagePrompt2({ title, system, edition, sheet, ref, pdfPage, text,
   const names = (xs) => arr(xs).map((x) => x.name ?? x).join('; ');
   return `You are reading one page of "${title}" (${system} ${edition}) so it can go into Codecii, a private rules library, and later into list-building apps.
 This is page ${pdfPage} of the PDF. The picture of the page is attached: read the icons on it (battlefield role icons, slot charts) as well as the text.${arr(focus).length ? `\nThis page was read before and these were missed; make sure they are in your reply: ${arr(focus).join('; ')}.` : ''}
-Army: "${sheet.army}". Use these exact spellings (from a read of the whole book):
+${sheet.army ? `Army: "${sheet.army}".` : 'This book covers the whole game: give "faction" only to rules and entries that clearly belong to one army.'} Use these exact spellings (from a read of the whole book):
 Units: ${names(sheet.units)}
 Weapons: ${names(sheet.weapons)}
 Lists: ${names(sheet.lists)}
@@ -71,7 +91,7 @@ ${arr(sheet.spellings).map((s) => `"${s.use}" also appears as ${arr(s.also).map(
 ${ref.army ? `Base army "${ref.army}" (this book changes it): ${ref.units.map((u) => `${u.name} [${u.role}]`).join('; ')}` : 'This book is a whole army list of its own (no base army).'}
 
 Reply with ONLY one JSON object, no other words:
-{"page": "<printed page number or \\"pdf ${pdfPage}\\">", "rules": [], "entities": [], "lists": [], "amendments": [], "maps": [], "roleKey": null, "unreadable": []}
+{"page": "<printed page number or \\"pdf ${pdfPage}\\">", "rules": [], "entities": [], "lists": [], "amendments": [], "maps": [], "roleKey": null, "examples": [], "unreadable": []}
 Empty arrays when the page has no game rules (cover, contents, art, story text).
 
 rules: {"name", "category": one of ${CATEGORIES.map((c) => `"${c}"`).join(', ')}, "section", "phase",
@@ -106,6 +126,7 @@ lists: [{"name": a named list, "items": [{"name", "points"}]}] when the page pri
 amendments (the book changing a unit of the base army or another book): {"target": {"unit": spelled as in the base army, "book": book named or null},
   "change": "replace" | "add" | "remove", "part": "rules" | "options" | "composition" | "wargear" | "stats" | "points" | "other", "text": the change in your own words, "page"}
 
+Worked examples are not entries: a unit, weapon or profile shown only to explain a rule ("for example…", an example box, a diagram, a sample datasheet in the core rules) goes in "examples" on the reply, not in "entities" or "lists". Only units, weapons and wargear the book gives for players to use (army list entries, datasheets, armouries, weapon tables) are entries.
 Never invent a name, number or icon reading. If unsure, say so in "uncertain" or "unreadable".
 Text found on the page (may contain recognition errors; the picture is right when they disagree):
 """
@@ -114,7 +135,13 @@ ${String(text || '').slice(0, 12000)}
 }
 
 // ---------- merging pages ----------
-const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => k !== 'continued' && v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
+// empty: nothing, an empty string or list, or an object whose every value is empty ({ base: null, models: null, extra: [] })
+const isEmpty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
+  || (typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(isEmpty));
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => k !== 'continued' && !isEmpty(v)));
+// a later page's object fills in what an earlier page left out, and doesn't blank what it had
+const fillIn = (a, b) => (a && typeof a === 'object' && b && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b) ? { ...a, ...clean(b) } : (isEmpty(b) ? a : b));
+const uniqBy = (xs, f) => { const seen = new Set(); return arr(xs).filter((x) => { const k = f(x); if (seen.has(k)) return false; seen.add(k); return true; }); };
 // "Burna (Ranged)" and "Burna (Melee)" are two modes of one weapon, not one entry spelled two ways: keep them apart until mergeModes joins them
 const entKey = (n) => (MODE.test(String(n)) ? norm(n) : key(n));
 const union = (a, b) => [...new Set([...arr(a), ...arr(b)])];
@@ -122,7 +149,7 @@ export function mergePages(pages, sheet) {
   const canon = new Map();   // every known variant spelling → the sheet's spelling
   for (const s of arr(sheet?.spellings)) for (const a of arr(s.also)) canon.set(norm(a), s.use);
   const fix = (n) => canon.get(norm(n)) ?? n;
-  const rules = new Map(), ents = new Map(), lists = new Map(), maps = new Map(), amendments = [], unreadable = [];
+  const rules = new Map(), ents = new Map(), lists = new Map(), maps = new Map(), amendments = [], unreadable = [], examples = new Set();
   let roleKey = null;
   for (const p of pages) {
     const page = p.page != null ? String(p.page) : String(p.pdfPage);
@@ -132,17 +159,20 @@ export function mergePages(pages, sheet) {
       if (r.detachment?.chart) r.detachment = { ...r.detachment, chart: { ...r.detachment.chart, pdfPage: p.pdfPage } }; // badges are checked on this page later
       const k = key(r.name), was = rules.get(k);
       if (!was) rules.set(k, r);
-      else rules.set(k, { ...was, ...clean(r), summary: [was.summary, r.summary].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' '), related: union(was.related, r.related), page: was.page });
+      else rules.set(k, { ...was, ...clean(r), detachment: fillIn(was.detachment, r.detachment), limits: fillIn(was.limits, r.limits), summary: [was.summary, r.summary].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' '), related: union(was.related, r.related), page: was.page });
     }
+    const shown = new Set([...arr(p.examples), ...arr(sheet?.exampleOnly)].map((x) => key(x?.name ?? x)));
     for (const e0 of arr(p.entities)) {
       if (!e0?.name || !e0.type) continue;
+      if (e0.example || shown.has(key(e0.name))) { examples.add(e0.name); continue; } // only there to explain a rule
       const e = { ...e0, name: fix(e0.name), page: e0.page ?? page, ...(e0.roleIcon ? { roleIcon: { box: e0.roleIcon, pdfPage: p.pdfPage } } : {}), wargear: arr(e0.wargear).map(fix), rules: arr(e0.rules).map(fix),
         profiles: arr(e0.profiles).map((p) => ({ ...p, wargear: arr(p.wargear).map(fix), rules: arr(p.rules).map(fix) })),
         options: arr(e0.options).map((o) => ({ ...o, replaces: arr(o.replaces).map(fix), choices: arr(o.choices).map((c) => (c.list ? { ...c, list: fix(c.list) } : { ...c, name: fix(c.name) })) })) };
       const k = `${entKey(e.name)}|${e.type}`, was = ents.get(k);
       if (!was) { ents.set(k, e); continue; }
-      ents.set(k, { ...was, ...clean(e), profiles: mergeProfiles(was.profiles, e.profiles), rules: union(was.rules, e.rules), wargear: union(was.wargear, e.wargear),
-        options: [...arr(was.options), ...arr(e.options)], lists: [...arr(was.lists), ...arr(e.lists)], uncertain: union(was.uncertain, e.uncertain), page: was.page });
+      ents.set(k, { ...was, ...clean(e), cost: fillIn(was.cost, e.cost), profiles: mergeProfiles(was.profiles, e.profiles), rules: union(was.rules, e.rules), wargear: union(was.wargear, e.wargear),
+        options: uniqBy([...arr(was.options), ...arr(e.options)], (o) => key(JSON.stringify([o.model, o.replaces, arr(o.choices).map((c) => c.name ?? c.list)]))),
+        lists: uniqBy([...arr(was.lists), ...arr(e.lists)], (x) => key(x?.list)), uncertain: union(was.uncertain, e.uncertain), page: was.page });
     }
     for (const l of arr(p.lists)) {
       if (!l?.name) continue;
@@ -150,7 +180,7 @@ export function mergePages(pages, sheet) {
       for (const it of arr(l.items)) if (it?.name && !was.items.some((x) => key(x.name) === key(fix(it.name)))) was.items.push({ name: fix(it.name), points: it.points ?? null });
       lists.set(k, was);
     }
-    for (const a of arr(p.amendments)) if (a?.target?.unit) amendments.push({ ...a, page: a.page ?? page });
+    for (const a of arr(p.amendments)) if (a?.target?.unit && !amendments.some((x) => key(x.target.unit) === key(a.target.unit) && key(x.text) === key(a.text))) amendments.push({ ...a, page: a.page ?? page });
     for (const mp of arr(p.maps)) { const n = fix(mp?.name || mp?.title || ''); if (n && !maps.has(key(n))) maps.set(key(n), { ...mp, name: n, page: mp.page ?? page }); }
     if (!roleKey && arr(p.roleKey?.roles).length) roleKey = { ...p.roleKey, page, pdfPage: p.pdfPage };
     for (const u of arr(p.unreadable)) unreadable.push(`page ${page}: ${u}`);
@@ -162,7 +192,7 @@ export function mergePages(pages, sheet) {
     if (!was.items.some((x) => key(x.name) === key(e.name))) was.items.push({ name: e.name, points: m.points ?? null });
     lists.set(k, was);
   }
-  return { rules: [...rules.values()], entities: [...ents.values()], lists: [...lists.values()], maps: [...maps.values()], roleKey, amendments, unreadable };
+  return { rules: [...rules.values()], entities: [...ents.values()], lists: [...lists.values()], maps: [...maps.values()], roleKey, amendments, unreadable, examples: [...examples] };
 }
 function mergeProfiles(a, b) {
   const out = [...arr(a)];
@@ -243,26 +273,42 @@ Never invent a name or a number.`;
 }
 export function applyFixes(m, fx) {
   const map = new Map(arr(fx?.rename).filter((r) => r?.from && r?.to).map((r) => [key(r.from), r.to]));
-  const ren = (n) => map.get(key(n)) ?? n;
+  const ren = (n) => (n == null ? n : map.get(key(n)) ?? n);
   const army = fx?.army;
-  const ents = m.entities.map((e) => ({ ...e, name: ren(e.name), faction: army && e.faction ? army : e.faction, wargear: arr(e.wargear).map(ren), rules: arr(e.rules).map(ren),
-    profiles: arr(e.profiles).map((p) => ({ ...p, wargear: arr(p.wargear).map(ren), rules: arr(p.rules).map(ren) })) }));
+  const renOption = (o) => ({ ...o, replaces: arr(o.replaces).map(ren), choices: arr(o.choices).map((c) => (c.list ? { ...c, list: ren(c.list) } : { ...c, name: ren(c.name) })) });
+  // each entry keeps the name it had, so an entry renamed onto another records the old name as an alias
+  const ents = m.entities.map((e) => ({ ...e, was: e.name, name: ren(e.name), faction: army && e.faction ? army : e.faction, wargear: arr(e.wargear).map(ren), rules: arr(e.rules).map(ren),
+    options: arr(e.options).map(renOption), profiles: arr(e.profiles).map((p) => ({ ...p, wargear: arr(p.wargear).map(ren), rules: arr(p.rules).map(ren) })) }));
   for (const r of arr(fx?.roles)) { const u = ents.find((e) => e.type === 'unit' && key(e.name) === key(r.unit)); if (u && !u.role) u.role = r.role; }
+  const lists = m.lists.map((l) => ({ ...l, name: ren(l.name), items: l.items.map((it) => ({ ...it, name: ren(it.name) })) }));
   for (const l of arr(fx?.lists)) {
-    const was = m.lists.find((x) => key(x.name) === key(l.name));
-    if (was) for (const it of arr(l.items)) { const have = was.items.find((x) => key(x.name) === key(it.name)); if (have) { if (have.points == null) have.points = it.points; } else was.items.push({ name: ren(it.name), points: it.points ?? null }); }
-    else m.lists.push({ name: l.name, items: arr(l.items).map((it) => ({ name: ren(it.name), points: it.points ?? null })) });
+    const was = lists.find((x) => key(x.name) === key(ren(l.name)));
+    if (was) for (const it of arr(l.items)) { const have = was.items.find((x) => key(x.name) === key(ren(it.name))); if (have) { if (have.points == null) have.points = it.points; } else was.items.push({ name: ren(it.name), points: it.points ?? null }); }
+    else lists.push({ name: ren(l.name), items: arr(l.items).map((it) => ({ name: ren(it.name), points: it.points ?? null })) });
   }
-  for (const k of arr(fx?.links)) { const u = ents.find((e) => e.type === 'unit' && key(e.name) === key(k.unit)); if (u) u.wargear = arr(u.wargear).map((w) => (key(w) === key(k.wargear) ? k.entry : w)); }
+  for (const k of arr(fx?.links)) {
+    const u = ents.find((e) => e.type === 'unit' && key(e.name) === key(k.unit));
+    if (!u) continue;
+    const swap = (w) => (key(w) === key(k.wargear) ? k.entry : w);
+    u.wargear = arr(u.wargear).map(swap); u.profiles = u.profiles.map((p) => ({ ...p, wargear: arr(p.wargear).map(swap) }));
+  }
   // merge entries that the renames made identical
   const byKey = new Map();
-  for (const e of ents) { const k = `${entKey(e.name)}|${e.type}`; const was = byKey.get(k); byKey.set(k, was ? { ...was, ...clean(e), profiles: mergeProfiles(was.profiles, e.profiles), rules: union(was.rules, e.rules), wargear: union(was.wargear, e.wargear), aliases: union(was.aliases, [was.name !== e.name ? e.name : null].filter(Boolean)) } : e); }
-  return { ...m, rules: m.rules.map((r) => ({ ...r, name: ren(r.name) })), entities: [...byKey.values()], amendments: m.amendments.map((a) => ({ ...a, target: { ...a.target, unit: ren(a.target.unit) } })), notes: arr(fx?.notes) };
+  for (const e of ents) {
+    const k = `${entKey(e.name)}|${e.type}`, was = byKey.get(k);
+    const olds = [e.was !== e.name ? e.was : null];
+    byKey.set(k, was ? { ...was, ...clean(e), cost: fillIn(was.cost, e.cost), profiles: mergeProfiles(was.profiles, e.profiles), rules: union(was.rules, e.rules), wargear: union(was.wargear, e.wargear), aliases: union(was.aliases, olds.filter(Boolean)) }
+      : { ...e, aliases: union(e.aliases, olds.filter(Boolean)) });
+  }
+  const entities = [...byKey.values()].map(({ was, ...e }) => e);
+  const rules = m.rules.map((r) => ({ ...r, name: ren(r.name), related: arr(r.related).map(ren),
+    detachment: r.detachment ? { ...r.detachment, unlockedBy: arr(r.detachment.unlockedBy).map(ren), slots: arr(r.detachment.slots).map((sl) => ({ ...sl, only: arr(sl.only).map(ren) })) } : r.detachment }));
+  return { ...m, army: army || m.army, rules, entities, lists, amendments: m.amendments.map((a) => ({ ...a, target: { ...a.target, unit: ren(a.target.unit) } })), notes: arr(fx?.notes) };
 }
 
 // ---------- the Codecii book file ----------
 export function bookFile(meta, m, pics) {
-  const source = { title: meta.title, kind: meta.kind, isCore: false, published: meta.published };
+  const source = { title: meta.title, kind: meta.kind, isCore: meta.kind === 'rulebook', ...(meta.version ? { version: String(meta.version) } : {}), published: meta.published };
   if (meta.addon) source.addon = meta.addon;
   const toStats = (s) => s ?? undefined;
   return {
@@ -379,7 +425,10 @@ export function reworkWargear(m, known = []) {
       }
     }
     for (const pr of profiles) pr.wargear = [...new Set(pr.wargear)];
-    return { ...e, wargear, profiles };
+    // options name the same items (what they swap away, what they offer): kept in step so the Quartermaster file matches
+    const options = arr(e.options).map((o) => ({ ...o, replaces: arr(o.replaces).filter((w) => !notItem(w)).map((w) => fixRef(w, e.name).name),
+      choices: arr(o.choices).map((c) => (c.list || !c.name ? c : { ...c, name: fixRef(c.name, e.name).name })) }));
+    return { ...e, wargear, profiles, options };
   });
   return { m: { ...m, entities }, fixes: [...fixes].map(([k, us]) => `${k} (${us.size === 1 ? [...us][0] : `${us.size} units`})`), unknown };
 }
@@ -409,7 +458,8 @@ export function mergeModes(m) {
   if (!add.length) return { m, merged, partial };
   const ren = (w) => rename.get(key(w)) ?? w;
   const entities = [...m.entities.filter((e) => !drop.has(e)), ...add].map((e) => (e.type !== 'unit' ? e
-    : { ...e, wargear: [...new Set(arr(e.wargear).map(ren))], profiles: arr(e.profiles).map((p) => ({ ...p, wargear: [...new Set(arr(p.wargear).map(ren))] })) }));
+    : { ...e, wargear: [...new Set(arr(e.wargear).map(ren))], profiles: arr(e.profiles).map((p) => ({ ...p, wargear: [...new Set(arr(p.wargear).map(ren))] })),
+      options: arr(e.options).map((o) => ({ ...o, replaces: arr(o.replaces).map(ren), choices: arr(o.choices).map((c) => (c.name ? { ...c, name: ren(c.name) } : c)) })) }));
   const lists = m.lists.map((l) => ({ ...l, items: l.items.map((i) => ({ ...i, name: ren(i.name) })).filter((i, n, a) => a.findIndex((j) => key(j.name) === key(i.name)) === n) }));
   return { m: { ...m, entities, lists }, merged, partial };
 }
@@ -447,7 +497,8 @@ export function applyFound(m, found) {
   }
   const same = new Map(arr(found?.same).filter((s) => s?.ref && s?.entry).map((s) => [key(s.ref), s.entry]));
   const ren = (w) => same.get(key(w)) ?? w;
-  const out = entities.map((e) => (e.type !== 'unit' ? e : { ...e, wargear: [...new Set(arr(e.wargear).map(ren))], profiles: arr(e.profiles).map((p) => ({ ...p, wargear: [...new Set(arr(p.wargear).map(ren))] })) }));
+  const out = entities.map((e) => (e.type !== 'unit' ? e : { ...e, wargear: [...new Set(arr(e.wargear).map(ren))], profiles: arr(e.profiles).map((p) => ({ ...p, wargear: [...new Set(arr(p.wargear).map(ren))] })),
+    options: arr(e.options).map((o) => ({ ...o, replaces: arr(o.replaces).map(ren), choices: arr(o.choices).map((c) => (c.name ? { ...c, name: ren(c.name) } : c)) })) }));
   // list membership for the new entries
   const lists = m.lists.map((l) => ({ ...l, items: [...l.items] }));
   for (const e of arr(found?.entities)) for (const x of arr(e?.lists)) {
@@ -464,8 +515,28 @@ export function rolesFromSlots(m) {
   for (const r of m.rules) for (const sl of arr(r.detachment?.slots)) for (const n of arr(sl.only)) {
     const u = m.entities.find((e) => e.type === 'unit' && key(e.name) === key(n));
     if (!u || !sl.role || key(u.role ?? '') === key(sl.role)) continue;
+    // a role its own badge shows clearly stands (some detachments let a slot take a unit of another role): flag it instead
+    if (u.roleChecked) { fixes.push(`${u.name}: its badge shows ${u.role}, but ${r.name}'s ${sl.role} slots take only it. Left as ${u.role}: check the book.`); continue; }
     fixes.push(`${u.name}: ${u.role ? `read as ${u.role}, but` : 'no role read;'} ${r.name}'s ${sl.role} slots take only it, so ${sl.role}.`);
     u.role = sl.role;
   }
   return fixes;
+}
+
+// A core rulebook explains rules with sample units and weapons; this asks which of the draft's entries are only that.
+export function examplePrompt({ title, entries, pages }) {
+  return `You are checking a draft of "${title}", a core rulebook read into Codecii. Rulebooks explain rules with worked examples that use sample units and weapons; those are not entries players use.
+Draft entries (name, type, page):
+${entries.map((e) => `- ${e.name} (${e.type}, p.${e.page})`).join('\n')}
+
+Reply with ONLY one JSON object, no other words:
+{"examples": [names, exactly as above, of entries that appear only in worked examples, example boxes, diagrams or sample datasheets explaining a rule], "keep": [names that are real entries for players to use]}
+Judge from the pages below. When unsure, keep the entry.
+
+${pages.map((p) => `=== PDF page ${p.n} ===\n${String(p.text).slice(0, 4000)}`).join('\n')}`;
+}
+export function dropExamples(m, names) {
+  const drop = new Set(arr(names).map(key));
+  const gone = m.entities.filter((e) => drop.has(key(e.name))).map((e) => e.name);
+  return { m: { ...m, entities: m.entities.filter((e) => !drop.has(key(e.name))), lists: m.lists.map((l) => ({ ...l, items: l.items.filter((i) => !drop.has(key(i.name))) })) }, gone };
 }

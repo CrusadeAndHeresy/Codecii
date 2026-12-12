@@ -16,11 +16,15 @@ export const ROLE_KEYS = {
   'transport': 'Transport', 'heavy-assault': 'Heavy Assault', 'heavy-transport': 'Heavy Transport',
   'armour': 'Armour', 'recon': 'Recon', 'fast-attack': 'Fast Attack',
 };
+// A role name as a key: plurals and US spelling folded onto the standard roles ("War-engines" → war-engine, "Armor" →
+// armour, "Lords of War" → lord-of-war). Any other name keeps its own spelling (a book's own role such as "Warboss" stays whole).
 export function roleKey(name) {
-  const k = String(name || '').toLowerCase().replace(/\bprime( slot)?\b/g, '').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
-    .replace(/s$/, '').replace(/^lords?-of-war$/, 'lord-of-war').replace(/^elite$/, 'elites').replace(/^troop$/, 'troops')
-    .replace(/^war-engines?$/, 'war-engine').replace(/^heavy-transports?$/, 'heavy-transport').replace(/^transports?$/, 'transport');
-  return k === 'elite' ? 'elites' : k === 'troop' ? 'troops' : k;
+  const k = String(name || '').toLowerCase().replace(/\bprime( slot)?\b/g, '').replace(/\barmor\b/g, 'armour').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+  if (ROLE_KEYS[k]) return k;
+  const folded = k.replace(/^lords-/, 'lord-').replace(/s$/, '');
+  if (ROLE_KEYS[folded]) return folded;
+  if (ROLE_KEYS[`${k}s`]) return `${k}s`; // "Elite", "Troop"
+  return k;
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -57,13 +61,15 @@ export function chartSVG(det, icons) {
   const rows = det.rows.filter((r) => r.length);
   const most = Math.max(4, ...rows.map((r) => r.length));
   const W = Math.max(733, LEFT * 2 + GAP * (most - 1));
+  // a long name is set smaller so it never runs past the left edge (Cinzel capitals ≈ 0.72 em wide)
+  const fit = (t) => Math.min(29, Math.floor((W - 72) / Math.max(1, String(t).length * 0.72)));
   const H = TOP + ROW * (rows.length - 1) + R + 26;
   const icon = (role) => { const k = roleKey(role); return icons.book?.[k] ? [icons.book[k], 0.92] : [icons.core[k] ?? '', 1.1]; };
   let out = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
     `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>` +
     `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" fill="none" stroke="${FRAME}" stroke-width="4"/>` +
-    `<text x="${W - 36}" y="54" text-anchor="end" font-family="${FONT}" font-weight="700" font-size="29" fill="#1e1e1e">${esc(det.name)}</text>` +
-    `<text x="${W - 36}" y="90" text-anchor="end" font-family="${FONT}" font-weight="700" font-size="29" fill="#1e1e1e">[${esc(det.type || 'Detachment')}]</text>`;
+    `<text x="${W - 36}" y="54" text-anchor="end" font-family="${FONT}" font-weight="700" font-size="${fit(det.name)}" fill="#1e1e1e">${esc(det.name)}</text>` +
+    `<text x="${W - 36}" y="90" text-anchor="end" font-family="${FONT}" font-weight="700" font-size="${fit(`[${det.type || 'Detachment'}]`)}" fill="#1e1e1e">[${esc(det.type || 'Detachment')}]</text>`;
   rows.forEach((row, i) => row.forEach((slot, j) => { const [d, z] = icon(slot.role); out += badge(LEFT + GAP * j, TOP + ROW * i, R, d, !!slot.prime, z); }));
   return { svg: out + '</svg>', width: W, height: H };
 }
@@ -165,6 +171,7 @@ export async function svgToPng({ svg, width, height }, { scale = 1, fontCss = ''
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); // data: works under artifact rules where blob: may not
   {
     await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('Could not draw the picture.')); img.src = url; });
+    try { await img.decode(); } catch { /* already drawn as far as it will be */ } // Safari: let the badges and font inside finish first
     const c = document.createElement('canvas');
     c.width = Math.round(width * scale); c.height = Math.round(height * scale);
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);

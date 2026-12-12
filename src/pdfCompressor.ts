@@ -99,12 +99,13 @@ function key(page, font) {
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(w)); c.height = Math.max(1, Math.floor(h)); return c; };
 const free = (c) => { if (c) { c.width = 0; c.height = 0; } };
 
-async function renderPage(page, width, height, dpi) {
+async function renderPage(page, width, height, dpi, readBack = false) {
   let scale = dpi / 72;
   if (width * height * scale * scale > MAX_CANVAS_PIXELS) scale = Math.sqrt(MAX_CANVAS_PIXELS / (width * height));
   const viewport = page.getViewport({ scale });
   const canvas = newCanvas(viewport.width, viewport.height);
-  const ctx = canvas.getContext('2d', { alpha: false });
+  // readBack: the pixels will be read (black and white), so the browser keeps them on the CPU side
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: readBack });
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvasContext: ctx, viewport }).promise;
@@ -166,19 +167,21 @@ export async function probeBook(file, { libs, samples = 4, quality = 0.68, signa
       const vp = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
       if (content.items.reduce((t, i) => t + (i.str ? i.str.replace(/\s/g, '').length : 0), 0) < MIN_NATIVE_TEXT_CHARS) scanPages++;
-      const canvas = await renderPage(page, vp.width, vp.height, PROBE_DPI);
+      area += vp.width * vp.height;
+      const canvas = await renderPage(page, vp.width, vp.height, PROBE_DPI, true);
       const px = canvas.width * canvas.height;
       per.colour += (await jpeg(canvas, quality)).size / px;
       toGray(canvas);
       per.gray += (await jpeg(canvas, quality)).size / px;
       free(canvas); page.cleanup();
     }
-    // average page area in points², from the sampled pages (close enough for books with one page size)
-    for (const p of picks) { const vp = (await doc.getPage(p)).getViewport({ scale: 1 }); area += vp.width * vp.height; }
-    area /= picks.length;
+    area /= picks.length; // average page area in points², from the sampled pages (close enough for books with one page size)
+    // the date the PDF says it was made (YYYY-MM-DD), read here so the file isn't opened again for it
+    let made = null;
+    try { const info = (await doc.getMetadata())?.info ?? {}; const d = /^D:(\d{4})(\d{2})(\d{2})/.exec(info.CreationDate || info.ModDate || ''); if (d) made = `${d[1]}-${d[2]}-${d[3]}`; } catch { /* none */ }
     const bpp = { colour: per.colour / picks.length, gray: per.gray / picks.length };
     return {
-      totalPages: n, sampled: picks, scanShare: scanPages / picks.length, bytesPerPixel: bpp, pageArea: area,
+      totalPages: n, sampled: picks, scanShare: scanPages / picks.length, bytesPerPixel: bpp, pageArea: area, made,
       // JPEG gets a little cheaper per pixel as resolution rises, so this errs on the low side; the per-page budget check catches the rest
       dpiFor(targetMB, grayscale) {
         const perPage = (targetMB * 1048576 * RESERVE) / n;
@@ -229,7 +232,7 @@ export async function compressSearchablePdf(file, options = {}, callbacks = {}) 
       const isScan = runs === null;
 
       progress(n, isScan ? 'Drawing the scan' : 'Drawing the page');
-      let canvas = await renderPage(page, W, H, isScan ? Math.max(o.dpi, OCR_DPI) : o.dpi);
+      let canvas = await renderPage(page, W, H, isScan ? Math.max(o.dpi, OCR_DPI) : o.dpi, !!o.grayscale);
       check(signal);
 
       if (isScan) {
