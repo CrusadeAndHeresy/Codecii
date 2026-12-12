@@ -3,11 +3,12 @@
 import type { Source } from './model';
 
 export const RELEASE = {
-  version: '0.9.10',
+  version: '0.9.11',
   notes: [
+    'Add-ons: Add now adds the book straight away, with progress on its row. No separate import step.',
+    'Library: under each edition, Core and official books and Add-ons fold out on their own.',
     'Additional Rules: Warsmith Dominus is withdrawn from the library for now, while its 3.0 rules are checked. Get latest library removes it from this device.',
     'Additional Rules: Arvus Lighter is a 3.0 book and sits under Edition 3.0. Get latest library and Import moves it; the old copy under 2.0 is removed.',
-    'Library: an edition with no books left is no longer listed.',
   ],
   // Books whose file was corrected: the revision a device needs. A copy with an older (or no) revision is flagged.
   books: {

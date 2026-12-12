@@ -456,3 +456,10 @@ details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
 .lib-ed > summary { font-weight: 600; }
 .lib-h { margin: 6px 0 2px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .lib-remove { border-top: 1px solid var(--line); padding: 8px 0; }
+
+.lib-group { margin: 2px 0 8px; }
+.lib-group > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.lib-group > summary::-webkit-details-marker { display: none; }
+.lib-group > summary::after { content: '▾'; margin-left: auto; }
+.lib-group:not([open]) > summary::after { content: '▸'; }
+.addon-note { color: var(--gold); }

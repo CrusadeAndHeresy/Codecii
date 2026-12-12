@@ -121,6 +121,29 @@ function useImport(onDone: (editionId: string) => void, onChange?: () => void) {
       setResult('Couldn’t get the latest library. Check you’re signed in and online, then try again.');
     } finally { setReading(false); }
   };
+  // Add on an add-on's row: fetch the library, take just that book and import it straight away (no review step).
+  const [adding, setAdding] = useState<{ id: string; note: string }>();
+  const addOne = async (id: string) => {
+    setResult(undefined);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) { setAdding({ id, note: 'You’re offline. Adding needs a connection.' }); return; }
+    setAdding({ id, note: 'Fetching the library…' });
+    try {
+      const { data, error } = await supabase.storage.from(LATEST.bucket).download(LATEST.file);
+      if (error || !data) throw error ?? new Error('no file');
+      const [one] = pickFromLibrary(unpack(JSON.parse(await data.text()), 'Latest library'), { allowAddons: true, only: id });
+      if (!one) throw new Error('The library no longer has this add-on.');
+      setAdding({ id, note: 'Adding…' });
+      const plan = planImport(one.file);
+      if (plan.errors.length) throw new Error(`The book has ${plan.errors.length} problem${plan.errors.length === 1 ? '' : 's'}; it wasn’t added.`);
+      await applyImport(db, plan);
+      keepStorage();
+      setAdding(undefined);
+      setResult(`Added ${plan.source.title}.`);
+      onDone(plan.edition.id);
+    } catch (e) {
+      setAdding({ id, note: `Couldn’t add it: ${(e as Error).message || 'check you’re signed in and online.'}` });
+    }
+  };
   const latest = () => <button className="primary" disabled={busy || reading} onClick={() => getLatest()}>Get latest library</button>;
 
   const chooser = (label = 'Import files') => (
@@ -181,7 +204,7 @@ function useImport(onDone: (editionId: string) => void, onChange?: () => void) {
       )}
     </div>
   );
-  return { chooser, latest, review, getLatest, busy: busy || reading };
+  return { chooser, latest, review, getLatest, addOne, adding, busy: busy || reading || !!adding && !adding.note.startsWith('Couldn') && !adding.note.startsWith('You’re') };
 }
 
 export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { onChange: () => void; version: number; onDone: (editionId: string) => void; onErased: () => void; onOpen: (editionId: string, nav: string) => void }) {
@@ -210,14 +233,14 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
       {confirmRow(`src:${s.id}`, 'Remove', async () => { if (s.addon) setAddonChosen(s.id, false); await removeSource(db, s.id); onChange(); })}
     </li>
   );
-  const addAddon = (id: string) => { setAddonChosen(id, true); imp.getLatest(id); };
+  const addAddon = (id: string) => { setAddonChosen(id, true); void imp.addOne(id); };
   return (
     <div className="pad">
       <h2>Library</h2>
       {!data.systems.length && <p className="muted">Nothing here yet. Choose one or more rules files (JSON or CSV). Each file replaces only its own source.</p>}
       <div className="import-top">{imp.latest()}{imp.chooser()}</div>
       {imp.review}
-      {!data.systems.length && <AddonRows editionId={null} sources={[]} busy={imp.busy} add={addAddon} />}
+      {!data.systems.length && <AddonRows editionId={null} sources={[]} busy={imp.busy} adding={imp.adding} add={addAddon} />}
       {data.systems.map((sys) => {
         const eds = data.editions.filter((e) => e.systemId === sys.id && data.sources.some((s) => s.editionId === e.id)).sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
         const n = data.sources.filter((s) => eds.some((e) => e.id === s.editionId)).length;
@@ -231,11 +254,15 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
               return (
                 <details key={ed.id} className="lib-ed" open={i === 0}>
                   <summary><span>Edition {ed.name}</span><span className="muted small">{core.length} book{core.length === 1 ? '' : 's'}{addons.length ? ` · ${addons.length} add-on${addons.length === 1 ? '' : 's'}` : ''}</span></summary>
-                  <h4 className="lib-h">Core and official books</h4>
-                  {!core.length && <p className="muted small">None on this device.</p>}
-                  <ul className="plain">{core.map((s) => row(s))}</ul>
-                  <h4 className="lib-h">Add-ons</h4>
-                  <AddonRows editionId={ed.id} sources={addons} busy={imp.busy} add={addAddon} row={row} />
+                  <details className="lib-group">
+                    <summary><span>Core and official books</span><span className="muted small">{core.length}</span></summary>
+                    {!core.length && <p className="muted small">None on this device.</p>}
+                    <ul className="plain">{core.map((s) => row(s))}</ul>
+                  </details>
+                  <details className="lib-group" open>
+                    <summary><span>Add-ons</span><span className="muted small">{addons.length ? `${addons.length} on this device` : ''}</span></summary>
+                    <AddonRows editionId={ed.id} sources={addons} busy={imp.busy} adding={imp.adding} add={addAddon} row={row} />
+                  </details>
                   {!!flags[ed.id]?.length && (
                     <details className="dd">
                       <summary>{flags[ed.id].length} unit{flags[ed.id].length > 1 ? 's' : ''} / wargear printed differently in different books</summary>
@@ -266,7 +293,7 @@ export function LibraryPane({ onChange, version, onDone, onErased, onOpen }: { o
 }
 
 // An edition's add-ons: the ones on this device, then the ones the library offers that this device hasn't added.
-function AddonRows({ editionId, sources, busy, add, row }: { editionId: string | null; sources: Source[]; busy: boolean; add: (id: string) => void; row?: (s: Source) => JSX.Element }) {
+function AddonRows({ editionId, sources, busy, adding, add, row }: { editionId: string | null; sources: Source[]; busy: boolean; adding?: { id: string; note: string }; add: (id: string) => void; row?: (s: Source) => JSX.Element }) {
   const chosen = chosenAddons();
   const offered = knownAddons().filter((k) => (editionId ? k.id.startsWith(`${editionId}/`) : true) && !sources.some((s) => s.id === k.id));
   if (!editionId && !offered.length) return null;
@@ -278,8 +305,9 @@ function AddonRows({ editionId, sources, busy, add, row }: { editionId: string |
         {offered.map((k) => (
           <li key={k.id} className="src-row">
             <span className="src-text"><span>{k.title}{k.version ? ` v${k.version}` : ''}</span>
-              <span className="muted small">{k.type === 'fan' ? 'Fan-made' : 'Official'}{k.name ? ` by ${k.name}` : ''}{k.summary ? ` · ${k.summary}` : ''}{k.kb ? ` · ${k.kb >= 1024 ? `${(k.kb / 1024).toFixed(1)} MB` : `${k.kb} KB`}` : ''}{chosen.has(k.id) ? ' · chosen, not imported yet' : ' · not on this device'}</span></span>
-            <button className="small-btn" disabled={busy} onClick={() => add(k.id)}>Add</button>
+              <span className="muted small">{k.type === 'fan' ? 'Fan-made' : 'Official'}{k.name ? ` by ${k.name}` : ''}{k.summary ? ` · ${k.summary}` : ''}{k.kb ? ` · ${k.kb >= 1024 ? `${(k.kb / 1024).toFixed(1)} MB` : `${k.kb} KB`}` : ''}{chosen.has(k.id) && adding?.id !== k.id ? ' · chosen, not added yet' : ' · not on this device'}</span>
+              {adding?.id === k.id && <span className="small addon-note">{adding.note}</span>}</span>
+            <button className="small-btn" disabled={busy} onClick={() => add(k.id)}>{adding?.id === k.id && !/^Couldn|^You’re/.test(adding.note) ? 'Adding…' : 'Add'}</button>
           </li>
         ))}
       </ul>
