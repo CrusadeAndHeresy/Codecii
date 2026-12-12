@@ -58,17 +58,27 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
   const refresh = () => listBooks().then(setBooks).catch((e) => setMsg(e.message));
   useEffect(() => { void refresh(); }, []);
 
+  const pickSeq = useRef(0);
   const pick = async (f?: File) => {
     if (!f) return;
+    const seq = ++pickSeq.current; // a second file chosen quickly: only the last one counts
+    ctrl.current?.abort();
     setFile(f); setProbe(undefined); setMsg(''); setStrip([]); setProgress(undefined);
     setMeta((m) => ({ ...m, title: titleFrom(f.name) }));
-    try { setBusy('Measuring a few pages…'); setProbe(await probeBook(f, { libs: await getTools() } as any)); }
-    catch (e) { setMsg('Could not read this PDF: ' + (e as Error).message); }
-    finally { setBusy(''); }
+    try {
+      setBusy('Measuring a few pages…');
+      const p: any = await probeBook(f, { libs: await getTools() } as any);
+      if (seq !== pickSeq.current) return;
+      setProbe(p);
+      // the date the PDF says it was made, until the book's own printed date is read
+      if (p.made) setMeta((m) => ({ ...m, published: p.made }));
+    }
+    catch (e) { if (seq === pickSeq.current) setMsg('Could not read this PDF: ' + (e as Error).message); }
+    finally { if (seq === pickSeq.current) setBusy(''); }
   };
 
   const missing = ([['system', 'the game system'], ['edition', 'the edition'], ['title', 'the title'], ['faction', 'the army'], ['kind', 'the kind'], ['addon', 'whether it is an add-on'], ['base', 'the base army']] as const)
-    .filter(([k]) => !String(meta[k]).trim()).map(([, w]) => w);
+    .filter(([k]) => !(k === 'faction' && meta.kind === 'rulebook') && !String(meta[k]).trim()).map(([, w]) => w); // a core rulebook has no army
   const dpi = probe ? probe.dpiFor(targetMB, gray) : 0;
   const other = probe ? probe.dpiFor(targetMB, !gray) : 0;
   const capped = !!probe && dpi >= MAX_DPI && other >= MAX_DPI;
@@ -196,7 +206,7 @@ export default function AddBook({ onBack, onLibraryChange }: { onBack: () => voi
 
 const STEPS = ['Book sheet', 'Pages', 'Rework', 'Book check', 'Checks in code', 'Pictures'];
 const STEP_HELP = ['every page’s text in one read: names, lists, icon pages', 'each page with its picture, the sheet and the base army',
-  'failed pages again, anything the sheet names but the pages missed, wargear linked to its entries', 'the whole draft at once: spellings, lists, links',
+  'failed pages again, anything the sheet names but the pages missed, sample units from worked examples left out, wargear linked to its entries', 'the whole draft at once: spellings, lists, links',
   'army name, near-duplicates, roles, costs, missing entries', 'slot charts, maps and the book’s own role badges, drawn in Codecii’s style'];
 const CHECK_LABEL: Record<string, string> = { army: 'Army', spelling: 'Spelling', role: 'Role', cost: 'Points', profile: 'Models', wargear: 'Wargear', list: 'List', price: 'Price', rules: 'Rules', amend: 'Change', other: 'Other army' };
 
@@ -214,7 +224,8 @@ function Parse({ book, getTools, onDone, onClose, onLibraryChange }: { book: Sou
   const [note, setNote] = useState('');
   const stop = useRef<AbortController>();
   const faction = settings.faction as string | undefined;
-  const done = Object.values(loadProgress(book.id).pages).filter((p: any) => !p.failed).length;
+  const [done, setDone] = useState(0);
+  useEffect(() => { void loadProgress(book.id).then((st: any) => setDone(Object.values(st.pages).filter((p: any) => !p.failed).length)); }, [book.id, running]);
   useEffect(() => { void parserReady().then(setReady); }, []);
   // a book parsed before: show its saved file straight away
   useEffect(() => {
@@ -291,7 +302,7 @@ function Parse({ book, getTools, onDone, onClose, onLibraryChange }: { book: Sou
         <button className="primary" disabled={!ready?.ready || running || !count || !base} onClick={() => void run()}>Parse</button>
         {running ? <button className="small-btn" onClick={() => stop.current?.abort()}>Stop</button> : <button className="small-btn" onClick={onClose}>Close</button>}
       </div>
-      {!running && done > 0 && <button className="link inline" onClick={() => { forgetProgress(book.id); setCells([]); setStatusText('Pages read on this device were forgotten; Parse starts again.'); }}>Start again from page 1</button>}
+      {!running && done > 0 && <button className="link inline" onClick={() => { void forgetProgress(book.id).then(() => setDone(0)); setCells([]); setStatusText('Pages read on this device were forgotten; Parse starts again.'); }}>Start again from page 1</button>}
       {cells.length > 0 && <div className="ab-strip">{cells.map((k, i) => <i key={i} className={k} />)}</div>}
       {status && <p className="muted small">{status}</p>}
       {report && <>
