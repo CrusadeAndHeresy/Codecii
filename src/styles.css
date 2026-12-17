@@ -147,10 +147,11 @@ code { font-size: .85rem; color: var(--gold); }
 
 /* Unit cards: dropdowns for profile lines, rules, types, traits, wargear and options */
 details.dd { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin: 8px 0; }
-details.dd > summary { min-height: 44px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; font-weight: 600; list-style: none; }
+details.dd > summary { position: relative; min-height: 44px; padding: 10px 36px 10px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; font-weight: 600; list-style: none; }
 details.dd > summary::-webkit-details-marker { display: none; }
-details.dd > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .15s; }
-details.dd[open] > summary::after { transform: rotate(180deg); }
+/* The arrow sits at the right edge, centred on the row, whatever wraps in the summary (it used to wrap onto a line of its own). */
+details.dd > summary::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); transition: transform .15s; }
+details.dd[open] > summary::after { transform: translateY(-50%) rotate(180deg); }
 details.dd .ddbody { padding: 0 12px 12px; }
 details.dd details.dd { margin: 6px 0; background: transparent; }
 details.rule-dd > summary { font-weight: 500; min-height: 40px; }
@@ -163,8 +164,8 @@ button.link { background: none; border: 0; color: var(--gold); padding: 10px 0; 
 /* Stat line: one row, no boxes */
 .statline { display: flex; gap: 2px; margin: 6px 0 10px; }
 .statline > div { flex: 1 1 0; min-width: 0; text-align: center; }
-.statline span { display: block; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
-.statline b { display: block; font-size: 14px; font-weight: 600; }
+.statline span { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; letter-spacing: -.02em; }
+.statline b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 /* Swaps */
 button.link.inline { min-height: 0; padding: 4px 0; }
@@ -449,8 +450,9 @@ details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
 .lib-sys { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; margin: 14px 0; }
 .lib-sys > summary, .lib-ed > summary { list-style: none; cursor: pointer; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lib-sys > summary::-webkit-details-marker, .lib-ed > summary::-webkit-details-marker { display: none; }
-.lib-sys > summary::after, .lib-ed > summary::after { content: '▾'; color: var(--muted); margin-left: auto; padding-left: 8px; }
-.lib-sys:not([open]) > summary::after, .lib-ed:not([open]) > summary::after { content: '▸'; }
+/* Same arrow as every other dropdown: ▾ when open, turned to point right when shut. */
+.lib-sys > summary::after, .lib-ed > summary::after { content: '▾'; display: inline-block; color: var(--muted); margin-left: auto; padding-left: 8px; transition: transform .15s; }
+.lib-sys:not([open]) > summary::after, .lib-ed:not([open]) > summary::after { transform: rotate(-90deg); }
 .lib-sys > summary .lib-name { font-weight: 700; font-size: 1.05rem; }
 .lib-ed { border-top: 1px solid var(--line); }
 .lib-ed > summary { font-weight: 600; }
@@ -460,6 +462,6 @@ details.dd.group-dd > summary { min-height: 40px; font-weight: 500; }
 .lib-group { margin: 2px 0 8px; }
 .lib-group > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .lib-group > summary::-webkit-details-marker { display: none; }
-.lib-group > summary::after { content: '▾'; margin-left: auto; }
-.lib-group:not([open]) > summary::after { content: '▸'; }
+.lib-group > summary::after { content: '▾'; display: inline-block; margin-left: auto; transition: transform .15s; }
+.lib-group:not([open]) > summary::after { transform: rotate(-90deg); }
 .addon-note { color: var(--gold); }

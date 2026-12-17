@@ -234,6 +234,7 @@ export function GearDrop({ g, index, open }: { g: GearItem } & Ctx) {
           </div>
         )}
         {!g.rule && !g.missing && !g.note && !body && <p className="muted small">The library has no profile or rules for this item.</p>}
+        {g.missing && !body && <p className="muted small">No book in your library has “{g.name}” yet, so there is no profile to show.</p>}
         {g.entityId && !solo && <button className="link inline" onClick={() => open('e:' + g.entityId)}>Open {g.name} ›</button>}
       </div>
     </details>
