@@ -5,6 +5,7 @@ import type { Source } from './model';
 export const RELEASE = {
   version: '0.9.13',
   notes: [
+    'Android: Codecii is in the Share menu. Share a list from New Recruit, Quartermaster or Files and it opens on the Armies screen, read and ready. (Add Codecii to your home screen first; iPhone cannot do this for web apps.)',
     'Armies: the screen lists what it reads: Quartermaster, New Recruit, BattleScribe, PDF, screenshots and text.',
     'Combi-weapons: the combi-flamer, -melta, -plasma, -volkite, -grenade, -disintegrator and -grav are each one weapon with two lines, Bolter (Primary) and the secondary.',
     'Dropdown arrows stay on the right of their row, and every dropdown uses the same arrow.',

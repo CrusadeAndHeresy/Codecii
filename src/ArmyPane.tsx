@@ -1,7 +1,7 @@
 // The Army tab: read an army list (PDF, screenshots or pasted text), then show one card per unit,
 // grouped by battlefield role, with every rule a tap away.
 import { scrollToTop } from './scroll';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db } from './db';
 import type { Entity } from './model';
 import type { EditionIndex } from './search';
@@ -12,6 +12,7 @@ import {
   type Army, type ArmyCopy, type ArmyGear, type ArmyUnit, type GearLookup, type Reading,
 } from './army';
 import { readArmyFiles, readArmyText } from './armyRead';
+import { sharedPending, takeShared } from './shared';
 import { matchReport, preferLegionNames } from './quartermaster';
 
 const store = {
@@ -64,6 +65,20 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
     pick(army.id);
     setMsg(undefined);
   };
+  // A list shared from another app (Android): read it once the library is ready.
+  const sharedDone = useRef(false);
+  useEffect(() => {
+    if (sharedDone.current || !index || !ents.size || !sharedPending()) return;
+    sharedDone.current = true;
+    pick(undefined);
+    void run(async () => {
+      const { files, text } = await takeShared();
+      if (files.length) await finish(await readArmyFiles(files, (t) => setMsg({ text: t })), files[0].name);
+      else if (text) await finish(readArmyText(text), 'shared text');
+      else throw new Error('Nothing came through from the share. Save the list and use Upload a list instead.');
+    });
+  }, [index, ents]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const run = async (job: () => Promise<void>) => {
     setBusy(true); setMsg(undefined);
     try { await job(); } catch (e) { setMsg({ text: (e as Error).message || 'Could not read that.', bad: true }); } finally { setBusy(false); }
