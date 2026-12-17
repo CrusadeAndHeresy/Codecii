@@ -122,7 +122,7 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
 // The apps and files Upload a list understands (see armyRead.ts).
 const SOURCES: [string, string][] = [
   ['Quartermaster', '.qmlist file, read exactly'],
-  ['New Recruit', 'roster export (.json) or its PDF'],
+  ['New Recruit', 'roster file (.rosz or .json), its PDF, or Copy as text'],
   ['BattleScribe', 'roster file (.rosz or .ros)'],
   ['Any list PDF', 'a PDF from any list builder'],
   ['Screenshots', 'one or more pictures of a list'],
