@@ -17,6 +17,10 @@ files to the site), `Codecii/Info.plist` (bound domain, file types). The site si
 2. Plug in the iPhone (or pick it from the device list at the top) and press Run.
    Signing is automatic with team 6XP855KK2Y and bundle ID Crusade-Heresy.Codecii.
 
+## Version numbers
+The app's Version (MARKETING_VERSION in the project) matches the site's version in package.json, e.g. 0.9.14; it goes to
+1.0 together with the site. The Build number (CURRENT_PROJECT_VERSION) goes up by one for every TestFlight upload.
+
 ## Send to TestFlight
 1. Once only: create the app record at https://appstoreconnect.apple.com/apps (+ > New App, platform iOS,
    name Codecii, bundle ID Crusade-Heresy.Codecii, SKU codecii).
