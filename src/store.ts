@@ -57,8 +57,9 @@ export async function applyImport(db: LibraryDB, plan: ImportPlan) {
       at: Date.now(), recordType: 'source', recordId: plan.source.id, action: replacing ? 'reimport' : 'import',
       after: { rules: plan.rules.length, amendments: plan.amendments.length, entities: plan.entities.length },
     });
+    // The books this one replaces go in the same transaction, so a closed app never leaves both behind.
+    for (const id of plan.replaces ?? []) if (await db.sources.get(id)) await removeSource(db, id);
   });
-  for (const id of plan.replaces ?? []) if (await db.sources.get(id)) await removeSource(db, id);
 }
 
 export interface Reading { printing: Printing; source: Source; text: string }

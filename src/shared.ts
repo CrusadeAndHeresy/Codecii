@@ -6,8 +6,11 @@ let nativeFiles: File[] | null = null;
 interface NativeFile { name: string; type: string; data: string }
 if (typeof window !== 'undefined') {
   (window as unknown as { codeciiReceiveFiles: (l: NativeFile[]) => void }).codeciiReceiveFiles = (list) => {
-    nativeFiles = list.map((f) => new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
-    window.dispatchEvent(new Event(SHARED_EVENT));
+    // Decoded by the browser (a data: URL fetch), not a JS loop, so a large PDF or photo doesn't freeze the page.
+    void Promise.all(list.map(async (f) => {
+      const blob = await (await fetch(`data:${f.type || 'application/octet-stream'};base64,${f.data}`)).blob();
+      return new File([blob], f.name, { type: f.type });
+    })).then((files) => { nativeFiles = files; window.dispatchEvent(new Event(SHARED_EVENT)); });
   };
 }
 

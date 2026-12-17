@@ -26,6 +26,14 @@ export interface EditionIndex {
   entityCount: number;
 }
 
+// Every book that prints the item, so a book filter finds it even when another book's printing won the merge.
+const entityPages = (e: Entity): Record<string, string> => {
+  const pg: Record<string, string> = { [e.sourceId]: e.page ?? '' };
+  for (const id of e.alsoSourceIds ?? []) if (!(id in pg)) pg[id] = e.page ?? '';
+  for (const v of e.variants ?? []) if (!(v.sourceId in pg)) pg[v.sourceId] = v.page ?? '';
+  return pg;
+};
+
 export const shadowedByRule = (e: Entity, ruleNames: Set<string>) =>
   e.type === 'wargear' && !e.stats.length && !e.profiles?.length && ruleNames.has(normName(e.name));
 
@@ -90,7 +98,7 @@ export async function buildEditionIndex(db: LibraryDB, editionId: string): Promi
   // A piece of wargear whose entry only points to a rule of the same name shows once, as that rule.
   const ruleNames = new Set(rules.filter((r) => pBy.has(r.id)).map((r) => r.normName));
   const entityDocs: Doc[] = entities.filter((e) => !shadowedByRule(e, ruleNames)).map((e) => ({
-    id: 'e:' + e.id, kind: e.type as HitKind, name: e.name, aliases: (e.aliases ?? []).join(' '), faction: e.faction ?? '', pg: { [e.sourceId]: e.page ?? '' }, cur: e.sourceId,
+    id: 'e:' + e.id, kind: e.type as HitKind, name: e.name, aliases: (e.aliases ?? []).join(' '), faction: e.faction ?? '', pg: entityPages(e), cur: e.sourceId,
     tags: [e.unitType, ...e.subTypes, ...e.keywords, e.role].filter(Boolean).join(' '),
     category: [e.unitType ? `${e.unitType}${e.subTypes.length ? ` (${e.subTypes.join(', ')})` : ''}` : e.type].join(''),
     text: e.stats.map((s) => `${s.label} ${s.value}`).join(' · '),

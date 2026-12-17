@@ -59,7 +59,9 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     private func deliver(attempt: Int = 0) {
         guard pageReady, !pending.isEmpty,
               let json = try? JSONSerialization.data(withJSONObject: pending),
-              let list = String(data: json, encoding: .utf8) else { return }
+              let raw = String(data: json, encoding: .utf8) else { return }
+        // JSON allows U+2028/U+2029 inside strings; older JavaScript does not, so escape them (file names only).
+        let list = raw.replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029")
         let js = "window.codeciiReceiveFiles ? (window.codeciiReceiveFiles(\(list)), true) : false"
         webView.evaluateJavaScript(js) { [weak self] result, _ in
             guard let self else { return }
