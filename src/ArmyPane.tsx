@@ -124,7 +124,7 @@ const SOURCES: [string, string][] = [
   ['Quartermaster', '.qmlist file, read exactly'],
   ['New Recruit', 'roster file (.rosz or .json), its PDF, or Copy as text'],
   ['BattleScribe', 'roster file (.rosz or .ros)'],
-  ['Any list PDF', 'a PDF from any list builder'],
+  ['PDF', 'a list from any builder, saved as a PDF'],
   ['Screenshots', 'one or more pictures of a list'],
   ['Text', 'a .txt file, or paste it below'],
 ];
