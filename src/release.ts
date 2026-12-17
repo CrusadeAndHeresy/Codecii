@@ -3,12 +3,12 @@
 import type { Source } from './model';
 
 export const RELEASE = {
-  version: '0.9.11',
+  version: '0.9.12',
   notes: [
-    'Add-ons: Add now adds the book straight away, with progress on its row. No separate import step.',
-    'Library: under each edition, Core and official books and Add-ons fold out on their own.',
-    'Additional Rules: Warsmith Dominus is withdrawn from the library for now, while its 3.0 rules are checked. Get latest library removes it from this device.',
-    'Additional Rules: Arvus Lighter is a 3.0 book and sits under Edition 3.0. Get latest library and Import moves it; the old copy under 2.0 is removed.',
+    'Combi-weapons: the combi-flamer, -melta, -plasma, -volkite, -grenade, -disintegrator and -grav are each one weapon with two lines, Bolter (Primary) and the secondary. Units listing them (e.g. Salamanders Adherents Squad) no longer show “not in library”.',
+    'Dropdown arrows stay on the right of their row instead of dropping onto a line of their own, and every dropdown uses the same arrow.',
+    'Stat lines keep headings such as SAV on one line.',
+    'Add-ons: Orks and Silent Sisterhood reactions sit under Advanced Reaction.',
   ],
   // Books whose file was corrected: the revision a device needs. A copy with an older (or no) revision is flagged.
   books: {
@@ -46,7 +46,7 @@ export const RELEASE = {
     "Liber Astartes 3.0 - White Scars (Loyalist Legion Rules)": '2026-12-11.2',
     "Liber Auxilia: Solar Auxilia Army Book": '2026-12-11.2',
     "Liber Custodes": '2026-12-11.2',
-    "Liber Hereticus": '2026-12-11.2',
+    "Liber Hereticus": '2026-12-17.1',
     "Liber Hereticus 3.0 - Death Guard (Traitor Legion Rules)": '2026-12-11.2',
     "Liber Hereticus 3.0 - Emperor's Children (Traitor Legion Rules)": '2026-12-11.2',
     "Liber Hereticus 3.0 - Iron Warriors (Traitor Legion Rules)": '2026-12-11.2',
