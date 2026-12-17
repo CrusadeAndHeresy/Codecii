@@ -82,7 +82,13 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
   return (
     <div className="pad">
       <h2>Armies</h2>
-      <p className="muted">Add your army list: a PDF, screenshots, or a Quartermaster list (.qmlist, read exactly). It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
+      <p className="muted">Add your army list. It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
+      <div className="sources">
+        <div className="dlabel">Works with</div>
+        <ul>
+          {SOURCES.map(([app, how]) => <li key={app}><b>{app}</b><span>{how}</span></li>)}
+        </ul>
+      </div>
       <label className={`file-btn${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Upload a list'}
         <input type="file" multiple disabled={busy}
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void run(async () => finish(await readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name)); }} />
@@ -112,6 +118,16 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
     </div>
   );
 }
+
+// The apps and files Upload a list understands (see armyRead.ts).
+const SOURCES: [string, string][] = [
+  ['Quartermaster', '.qmlist file, read exactly'],
+  ['New Recruit', 'roster export (.json) or its PDF'],
+  ['BattleScribe', 'roster file (.rosz or .ros)'],
+  ['Any list PDF', 'a PDF from any list builder'],
+  ['Screenshots', 'one or more pictures of a list'],
+  ['Text', 'a .txt file, or paste it below'],
+];
 
 // ---------- One army ----------
 

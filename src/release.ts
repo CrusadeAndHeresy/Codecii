@@ -3,12 +3,11 @@
 import type { Source } from './model';
 
 export const RELEASE = {
-  version: '0.9.12',
+  version: '0.9.13',
   notes: [
-    'Combi-weapons: the combi-flamer, -melta, -plasma, -volkite, -grenade, -disintegrator and -grav are each one weapon with two lines, Bolter (Primary) and the secondary. Units listing them (e.g. Salamanders Adherents Squad) no longer show “not in library”.',
-    'Dropdown arrows stay on the right of their row instead of dropping onto a line of their own, and every dropdown uses the same arrow.',
-    'Stat lines keep headings such as SAV on one line.',
-    'Add-ons: Orks and Silent Sisterhood reactions sit under Advanced Reaction.',
+    'Armies: the screen lists what it reads: Quartermaster, New Recruit, BattleScribe, any list PDF, screenshots and text.',
+    'Combi-weapons: the combi-flamer, -melta, -plasma, -volkite, -grenade, -disintegrator and -grav are each one weapon with two lines, Bolter (Primary) and the secondary.',
+    'Dropdown arrows stay on the right of their row, and every dropdown uses the same arrow.',
   ],
   // Books whose file was corrected: the revision a device needs. A copy with an older (or no) revision is flagged.
   books: {
