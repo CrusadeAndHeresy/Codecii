@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Codecii's site is the app's own domain: needed for its service worker (offline) inside the app. -->
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>codecii.crusadeandheresy.com</string>
+	</array>
+	<!-- Army lists Codecii opens from the Share menu, Files and "Open in". -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Army list</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.battlescribe.rosz</string>
+				<string>com.battlescribe.ros</string>
+				<string>com.quartermaster.qmlist</string>
+				<string>public.json</string>
+				<string>com.adobe.pdf</string>
+				<string>public.image</string>
+				<string>public.plain-text</string>
+				<string>public.xml</string>
+				<!-- Any other file (e.g. Quartermaster may declare its own type): Codecii tries to read it. -->
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.battlescribe.rosz</string>
+			<key>UTTypeDescription</key>
+			<string>BattleScribe roster (zipped)</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.zip-archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>rosz</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.battlescribe.ros</string>
+			<key>UTTypeDescription</key>
+			<string>BattleScribe roster</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.xml</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>ros</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.quartermaster.qmlist</string>
+			<key>UTTypeDescription</key>
+			<string>Quartermaster list</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>qmlist</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<!-- Files arrive as a copy; Codecii never edits the original. -->
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+	<!-- Only standard HTTPS: TestFlight does not ask about encryption on each upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of an army list so Codecii can read it.</string>
+</dict>
+</plist>

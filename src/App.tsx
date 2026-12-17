@@ -1,3 +1,4 @@
+import { SHARED_EVENT } from './shared';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { db } from './db';
 import type { Edition, GameSystem } from './model';
@@ -34,6 +35,12 @@ export default function App() {
   const [index, setIndex] = useState<EditionIndex>();
   const [bookPick, setBookPick] = useState<string | undefined>(pref.get('book') || undefined);
   const [stack, setStack] = useState<Nav[]>([]);
+  // A list shared in from another app goes straight to the Armies screen, which reads it.
+  useEffect(() => {
+    const on = () => { setTab('army'); setStack([]); };
+    window.addEventListener(SHARED_EVENT, on);
+    return () => window.removeEventListener(SHARED_EVENT, on);
+  }, []);
   const [tray, setTray] = useState<TrayRef[]>(() => { try { return JSON.parse(pref.get('tray') ?? '[]'); } catch { return []; } });
   const splitRef = useRef<HTMLDivElement>(null);
   const [asideEl, setAsideEl] = useState<HTMLElement | null>(null);

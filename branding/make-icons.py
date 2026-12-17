@@ -4,7 +4,7 @@
     python3 branding/make-icons.py
 
 Writes public/: icon-192.png, icon-512.png (full bleed), icon-maskable-512.png (full bleed,
-art inside the safe zone), apple-touch-icon.png (180, opaque), favicon.png (48).
+art inside the safe zone), apple-touch-icon.png (180, opaque), favicon.png (48), and the iPhone app icon (ios/, 1024).
 The white background is removed by flood-filling from the edges, so white glows that sit
 inside the artwork's outline are kept.
 """
@@ -66,3 +66,7 @@ if __name__ == '__main__':
             img = img.convert('RGB')
         img.save(os.path.join(OUT, name), optimize=True)
         print(name, img.size, img.mode)
+    # iPhone app (ios/): one opaque 1024 square; iOS rounds the corners itself.
+    ios = tile(art, 1024, 0.80, False).convert('RGB')
+    ios.save(os.path.join(HERE, '..', 'ios', 'Codecii', 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon-1024.png'), optimize=True)
+    print('ios AppIcon-1024.png', ios.size)
