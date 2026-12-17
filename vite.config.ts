@@ -41,8 +41,16 @@ export default defineConfig(({ mode }) => ({
               { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
               { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
             ],
+            // Android: Codecii shows in the share sheet; a shared list opens on the Armies screen (public/share-target.js).
+            share_target: {
+              action: '/share-target', method: 'POST', enctype: 'multipart/form-data',
+              params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'list', accept: [
+                'application/pdf', 'image/*', 'text/plain', 'application/json', 'application/zip', 'application/xml', 'text/xml', 'application/octet-stream',
+                '.pdf', '.json', '.rosz', '.ros', '.qmlist', '.txt', '.xml', '.plist'] }] },
+            },
           },
           workbox: {
+            importScripts: ['share-target.js'],
             globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
             // The list readers (PDF and screenshot) are big; they are kept after first use, not downloaded with the app.
             globIgnores: ['vendor/**', 'addbook/**'],

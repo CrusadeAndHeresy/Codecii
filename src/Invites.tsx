@@ -19,9 +19,14 @@ export default function Invites() {
     <section className="invites">
       <h3>Invites</h3>
       {list?.length === 0 && <p className="muted small">No testers yet.</p>}
-      {list?.map((x) => (
-        <div className="invite" key={x}><span>{x}</span><button className="small-btn" onClick={() => void run(() => removeInvite(x))}>Remove</button></div>
-      ))}
+      {!!list?.length && (
+        <details className="dd">
+          <summary><span>Invited emails</span><span className="tag">{list.length}</span></summary>
+          <div className="ddbody">{list.map((x) => (
+            <div className="invite" key={x}><span>{x}</span><button className="small-btn" onClick={() => void run(() => removeInvite(x))}>Remove</button></div>
+          ))}</div>
+        </details>
+      )}
       <form onSubmit={add}>
         <input type="email" inputMode="email" autoCapitalize="none" required placeholder="Email to invite" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="small-btn wide" disabled={!email.trim()}>Add invite</button>

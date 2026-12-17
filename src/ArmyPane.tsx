@@ -1,7 +1,7 @@
 // The Army tab: read an army list (PDF, screenshots or pasted text), then show one card per unit,
 // grouped by battlefield role, with every rule a tap away.
 import { scrollToTop } from './scroll';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db } from './db';
 import type { Entity } from './model';
 import type { EditionIndex } from './search';
@@ -12,6 +12,7 @@ import {
   type Army, type ArmyCopy, type ArmyGear, type ArmyUnit, type GearLookup, type Reading,
 } from './army';
 import { readArmyFiles, readArmyText } from './armyRead';
+import { sharedPending, takeShared } from './shared';
 import { matchReport, preferLegionNames } from './quartermaster';
 
 const store = {
@@ -64,6 +65,20 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
     pick(army.id);
     setMsg(undefined);
   };
+  // A list shared from another app (Android): read it once the library is ready.
+  const sharedDone = useRef(false);
+  useEffect(() => {
+    if (sharedDone.current || !index || !ents.size || !sharedPending()) return;
+    sharedDone.current = true;
+    pick(undefined);
+    void run(async () => {
+      const { files, text } = await takeShared();
+      if (files.length) await finish(await readArmyFiles(files, (t) => setMsg({ text: t })), files[0].name);
+      else if (text) await finish(readArmyText(text), 'shared text');
+      else throw new Error('Nothing came through from the share. Save the list and use Upload a list instead.');
+    });
+  }, [index, ents]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const run = async (job: () => Promise<void>) => {
     setBusy(true); setMsg(undefined);
     try { await job(); } catch (e) { setMsg({ text: (e as Error).message || 'Could not read that.', bad: true }); } finally { setBusy(false); }
@@ -82,7 +97,13 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
   return (
     <div className="pad">
       <h2>Armies</h2>
-      <p className="muted">Add your army list: a PDF, screenshots, or a Quartermaster list (.qmlist, read exactly). It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
+      <p className="muted">Add your army list. It is read on this phone and matched to your library. Nothing is sent anywhere.</p>
+      <div className="sources">
+        <div className="dlabel">Works with</div>
+        <ul>
+          {SOURCES.map(([app, how]) => <li key={app}><b>{app}</b><span>{how}</span></li>)}
+        </ul>
+      </div>
       <label className={`file-btn${busy ? ' disabled' : ''}`}>{busy ? 'Reading…' : 'Upload a list'}
         <input type="file" multiple disabled={busy}
           onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) void run(async () => finish(await readArmyFiles(f, (t) => setMsg({ text: t })), f[0].name)); }} />
@@ -112,6 +133,16 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
     </div>
   );
 }
+
+// The apps and files Upload a list understands (see armyRead.ts).
+const SOURCES: [string, string][] = [
+  ['Quartermaster', '.qmlist file, read exactly'],
+  ['New Recruit', 'roster file (.rosz or .json), its PDF, or Copy as text'],
+  ['BattleScribe', 'roster file (.rosz or .ros)'],
+  ['PDF', 'a list from any builder, saved as a PDF'],
+  ['Screenshots', 'one or more pictures of a list'],
+  ['Text', 'a .txt file, or paste it below'],
+];
 
 // ---------- One army ----------
 
