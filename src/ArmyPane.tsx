@@ -12,7 +12,7 @@ import {
   type Army, type ArmyCopy, type ArmyGear, type ArmyUnit, type GearLookup, type Reading,
 } from './army';
 import { readArmyFiles, readArmyText } from './armyRead';
-import { sharedPending, takeShared } from './shared';
+import { SHARED_EVENT, sharedPending, takeShared } from './shared';
 import { matchReport, preferLegionNames } from './quartermaster';
 
 const store = {
@@ -65,19 +65,25 @@ export default function ArmyPane({ index, editionId, open, wide, onActive }: {
     pick(army.id);
     setMsg(undefined);
   };
-  // A list shared from another app (Android): read it once the library is ready.
-  const sharedDone = useRef(false);
+  // A list shared from another app (Android share sheet, iPhone app): read it once the library is ready.
+  const sharing = useRef(false);
+  const [shareTick, setShareTick] = useState(0);
   useEffect(() => {
-    if (sharedDone.current || !index || !ents.size || !sharedPending()) return;
-    sharedDone.current = true;
+    const on = () => setShareTick((t) => t + 1);
+    window.addEventListener(SHARED_EVENT, on);
+    return () => window.removeEventListener(SHARED_EVENT, on);
+  }, []);
+  useEffect(() => {
+    if (sharing.current || !index || !ents.size || !sharedPending()) return;
+    sharing.current = true;
     pick(undefined);
     void run(async () => {
       const { files, text } = await takeShared();
       if (files.length) await finish(await readArmyFiles(files, (t) => setMsg({ text: t })), files[0].name);
       else if (text) await finish(readArmyText(text), 'shared text');
       else throw new Error('Nothing came through from the share. Save the list and use Upload a list instead.');
-    });
-  }, [index, ents]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).finally(() => { sharing.current = false; });
+  }, [index, ents, shareTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true); setMsg(undefined);
